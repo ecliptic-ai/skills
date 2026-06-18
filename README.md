@@ -1,4 +1,5 @@
 # skills
+[![skills.sh](https://skills.sh/b/ecliptic-ai/skills)](https://skills.sh/ecliptic-ai/skills)
 
 A Claude Code plugin marketplace from [Ecliptic-AI](https://github.com/ecliptic-ai).
 
@@ -23,3 +24,11 @@ A Claude Code plugin marketplace from [Ecliptic-AI](https://github.com/ecliptic-
 ```
 
 See [Discover and install plugins](https://docs.claude.com/en/discover-plugins) for scopes and management commands.
+
+### Install with skills.sh
+
+```sh
+npx skills add https://github.com/ecliptic-ai/skills
+npx skills add https://github.com/ecliptic-ai/skills --skill beat-sync-video-editing
+npx skills add https://github.com/ecliptic-ai/skills --skill make-montage
+```
