@@ -1,6 +1,7 @@
 ---
 name: video-editor
-description: Use this agent when the user wants to create a beat-synced video edit, montage, or music video from source footage and an audio track. This agent handles the full workflow autonomously including retries and iteration. Examples:
+description: |
+  Use this agent when the user wants to create a beat-synced video edit, montage, or music video from source footage and an audio track. This agent handles the full workflow autonomously including retries and iteration. Examples:
 
   <example>
   Context: User has video and audio files and wants an edit
