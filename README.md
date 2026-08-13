@@ -23,7 +23,7 @@ A Claude Code plugin marketplace from [Ecliptic-AI](https://github.com/ecliptic-
 /plugin install ecliptic@skills
 ```
 
-See [Discover and install plugins](https://docs.claude.com/en/discover-plugins) for scopes and management commands.
+See [Discover and install plugins](https://code.claude.com/docs/en/discover-plugins) for scopes and management commands.
 
 ### Install with skills.sh
 
