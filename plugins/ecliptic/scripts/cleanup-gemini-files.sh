@@ -10,8 +10,9 @@ set -euo pipefail
 # Example:
 #   bash cleanup-gemini-files.sh files/abc123 files/def456
 #
-# File names are in the format "files/<id>" as returned by the upload API
-# (visible in the ECLIPTIC_FILES JSON output from gemini-edit-plan.sh --no-cleanup)
+# File names are in the format "files/<id>" as returned by the upload API,
+# printed in the ECLIPTIC_FILES JSON line by gemini-edit-plan.sh (files are
+# kept by default; this script is how you delete them before the 48h TTL)
 
 BASE_URL="https://generativelanguage.googleapis.com"
 
@@ -19,7 +20,7 @@ if [[ $# -eq 0 ]]; then
   echo "Usage: bash cleanup-gemini-files.sh <file_name> [<file_name> ...]" >&2
   echo "  file_name: Gemini file name (e.g. files/abc123)" >&2
   echo "" >&2
-  echo "File names are printed by gemini-edit-plan.sh --no-cleanup in the ECLIPTIC_FILES line." >&2
+  echo "File names are printed by gemini-edit-plan.sh in the ECLIPTIC_FILES line on stderr." >&2
   exit 1
 fi
 

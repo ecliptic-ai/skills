@@ -65,17 +65,34 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh \
 - Requires `GEMINI_API_KEY`, `curl`, and `jq`
 - Gemini watches the video and listens to the audio simultaneously
 
-**File lifecycle.** The script keeps uploaded files by default so subsequent runs can reuse them without re-uploading. Gemini enforces a 48-hour TTL — after that, URIs go stale and must be re-uploaded. Each run emits an `ECLIPTIC_FILES` JSON line on stderr containing `video_name`, `audio_name`, URIs, and MIME types — capture this to iterate with `--video-uri` / `--audio-uri`. The script also prints the exact `cleanup-gemini-files.sh` command at the end of every run so deletion is explicit and copy-pasteable. To flip the default to one-shot deletion, pass `--cleanup` or export `ECLIPTIC_CLEANUP=1` in the environment. `--no-cleanup` is accepted as a no-op alias for the default.
+**Supported formats** (the Interactions API enforces these — anything else is rejected):
 
-**Model selection.** The script defaults to `gemini-3-flash-preview`. To use a different model, export `GEMINI_MODEL` before invocation:
+- Video: mp4, mov, avi, mpeg, mpg, webm, wmv, 3gpp (not mkv — see Troubleshooting)
+- Audio: mp3, wav, aac, ogg, flac, m4a, opus, aiff
+
+**File lifecycle.** The script keeps uploaded files by default so subsequent runs can reuse them without re-uploading. Gemini enforces a 48-hour TTL — after that, URIs go stale and must be re-uploaded. Each run emits an `ECLIPTIC_FILES` JSON line on stderr containing `video_name`, `audio_name`, URIs, and MIME types — capture this to iterate with `--video-uri` / `--audio-uri`. The script also prints the exact `cleanup-gemini-files.sh` command at the end of every fresh-upload run so deletion is explicit and copy-pasteable. If the `ECLIPTIC_FILES` line is lost, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/list-gemini-files.sh` lists everything currently uploaded — names, URIs, MIME types, and expiration times. To flip the default to one-shot deletion, pass `--cleanup` or export `GEMINI_CLEANUP=1` in the environment. `--no-cleanup` is accepted as a no-op alias for the default.
+
+**Model selection.** The script defaults to `gemini-3.6-flash`. To use a different model, export `GEMINI_MODEL` before invocation:
 
 ```bash
 export GEMINI_MODEL=gemini-3.1-pro-preview   # stronger reasoning, slower
 # or
-export GEMINI_MODEL=gemini-2.5-flash         # stable (non-preview) fallback
+export GEMINI_MODEL=gemini-3.5-flash-lite    # cheaper/faster for simple edits
 ```
 
-The model name is passed straight into the request URL, so any Gemini model that supports video + audio input and structured JSON output will work.
+The model name is passed straight into the request body, so any Gemini model that supports video + audio input and structured JSON output will work. Avoid deprecated `gemini-2.x` and `gemini-1.5` models.
+
+**Tuning (optional env vars).** Both default to unset, which uses the API/model defaults:
+
+```bash
+export GEMINI_MEDIA_RESOLUTION=high    # low | medium | high | ultra_high
+export GEMINI_THINKING_LEVEL=medium    # minimal | low | medium | high
+```
+
+- `GEMINI_MEDIA_RESOLUTION` — how much visual detail the model sees per frame. Higher values improve clip selection on detailed footage at higher token cost.
+- `GEMINI_THINKING_LEVEL` — how long the model reasons about the edit. `minimal` is fastest/cheapest for simple edits; `high` helps complex pacing requests.
+
+**API note.** The script calls the Gemini Interactions API (`POST /v1beta/interactions`) with the video and audio referenced as typed input parts and the EditPlan schema enforced via `response_format`. Requests are sent with `store: false`, so interactions are not retained server-side (uploaded files are separate — see the file lifecycle above).
 
 ### Step 2: Validate the Plan
 
@@ -131,6 +148,10 @@ For the full FFmpeg filter reference, see `${CLAUDE_SKILL_DIR}/references/ffmpeg
 
 **FFmpeg "Error" in stderr**: FFmpeg writes progress and warnings to stderr. Only treat it as a real error if the output file wasn't created. Check for actual error patterns like `No such file`, `Invalid data`, or `Conversion failed`.
 
+**Unsupported format (.mkv)**: The Interactions API does not accept Matroska. Remux losslessly first: `ffmpeg -i input.mkv -c copy input.mp4`.
+
+**Expired file URIs**: Uploaded files expire after 48 hours. If a `--video-uri`/`--audio-uri` reuse run fails with a Gemini error about the file (e.g. not found or permission denied), the URIs are stale — re-run with `--video`/`--audio` local paths to upload fresh copies.
+
 **Gemini returns poor clips**: Add specificity to the prompt. Instead of "make an edit", say "make a fast 30-second action edit, cut every 1-2 seconds on the beat drops, start from the chorus".
 
 ## Additional Resources
@@ -142,7 +163,8 @@ For the full FFmpeg filter reference, see `${CLAUDE_SKILL_DIR}/references/ffmpeg
 
 ### Scripts
 
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh`** — Upload to Gemini via REST API, get EditPlan (supports `--no-cleanup` and file reuse)
+- **`${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh`** — Upload to Gemini via REST API, get EditPlan (supports `--cleanup` and reuse of uploaded files via `--video-uri`/`--audio-uri`)
 - **`${CLAUDE_PLUGIN_ROOT}/scripts/validate-plan.sh`** — Validate EditPlan JSON
 - **`${CLAUDE_PLUGIN_ROOT}/scripts/build-filter.sh`** — Convert EditPlan to FFmpeg filters
+- **`${CLAUDE_PLUGIN_ROOT}/scripts/list-gemini-files.sh`** — List uploaded files with names, URIs, and expiration times
 - **`${CLAUDE_PLUGIN_ROOT}/scripts/cleanup-gemini-files.sh`** — Delete uploaded files from Gemini when done iterating

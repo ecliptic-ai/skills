@@ -22,12 +22,17 @@ else
 fi
 
 echo "$PLAN" | jq -r '
-  # Convert MM:SS string to seconds (also handles plain numbers for backwards compat)
+  # Convert MM:SS string to seconds (also handles plain numbers for backwards
+  # compat). Anything else — including HH:MM:SS — is an error: silently
+  # dropping a field would produce a wrong-but-plausible filter.
   def mmss_to_sec:
     if type == "number" then .
     elif type == "string" then
-      split(":") | ((.[0] | tonumber) * 60) + (.[1] | tonumber)
-    else 0
+      split(":") |
+      if length == 2 then ((.[0] | tonumber) * 60) + (.[1] | tonumber)
+      else error("invalid MM:SS timestamp: \(join(":"))")
+      end
+    else error("invalid timestamp: \(tojson)")
     end;
 
   # Format a number to 3 decimal places for FFmpeg

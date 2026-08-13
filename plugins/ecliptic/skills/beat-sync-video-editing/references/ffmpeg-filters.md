@@ -83,7 +83,7 @@ Add fade in/out to avoid abrupt starts/ends:
 
 ### Rapid cuts (12+ clips)
 
-Same pattern scales to any number of clips. The build-filter.ts script handles labeling (`[v0]`, `[v1]`, ..., `[v11]`) automatically.
+Same pattern scales to any number of clips. The build-filter.sh script handles labeling (`[v0]`, `[v1]`, ..., `[v11]`) automatically.
 
 ## FFmpeg Command Template
 

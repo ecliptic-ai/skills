@@ -2,10 +2,15 @@
 set -euo pipefail
 
 # Upload video + audio to Gemini via REST API, get a structured EditPlan back.
+# Uses the Interactions API (POST /v1beta/interactions) with a JSON response_format.
+# Must stay on v1beta: the stable v1 surface does not accept video input (its
+# Content union is text/image/audio/document only).
 # Requires: curl, jq, GEMINI_API_KEY environment variable
+# Optional env vars: GEMINI_MODEL, GEMINI_THINKING_LEVEL (minimal|low|medium|high),
+#   GEMINI_MEDIA_RESOLUTION (low|medium|high|ultra_high), GEMINI_CLEANUP
 #
 # File lifecycle: uploaded files are KEPT by default (48h TTL) so subsequent
-# runs can reuse them. Pass --cleanup (or export ECLIPTIC_CLEANUP=1) for
+# runs can reuse them. Pass --cleanup (or export GEMINI_CLEANUP=1) for
 # one-shot behavior that deletes immediately after use.
 #
 # Usage (fresh upload; files kept for reuse):
@@ -23,7 +28,20 @@ set -euo pipefail
 # --no-cleanup is accepted as a no-op alias for the new default.
 
 BASE_URL="https://generativelanguage.googleapis.com"
-MODEL="${GEMINI_MODEL:-gemini-3-flash-preview}"
+MODEL="${GEMINI_MODEL:-gemini-3.6-flash}"
+
+# Optional tuning (empty = API/model default)
+VIDEO_RESOLUTION="${GEMINI_MEDIA_RESOLUTION:-}"
+THINKING_LEVEL="${GEMINI_THINKING_LEVEL:-}"
+
+case "$VIDEO_RESOLUTION" in
+  ""|low|medium|high|ultra_high) ;;
+  *) echo "Error: GEMINI_MEDIA_RESOLUTION must be one of: low, medium, high, ultra_high" >&2; exit 1 ;;
+esac
+case "$THINKING_LEVEL" in
+  ""|minimal|low|medium|high) ;;
+  *) echo "Error: GEMINI_THINKING_LEVEL must be one of: minimal, low, medium, high" >&2; exit 1 ;;
+esac
 TMPDIR="${TMPDIR:-/tmp}"
 WORK_DIR=$(mktemp -d "${TMPDIR}/ecliptic-XXXXXX")
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -42,7 +60,7 @@ USER_PROMPT=""
 # Cleanup behavior: keep files by default so users can iterate without
 # re-uploading. CLI flags override the env var.
 CLEANUP=false
-case "${ECLIPTIC_CLEANUP:-}" in
+case "${GEMINI_CLEANUP:-}" in
   1|true|yes|TRUE|YES|True|Yes) CLEANUP=true ;;
 esac
 
@@ -92,23 +110,35 @@ if [[ "$REUSE_MODE" == false ]]; then
   fi
 fi
 
-# Detect MIME type
+# Detect MIME type. The Interactions API enforces an enum of supported
+# video/audio MIME types (e.g. video/mov, not video/quicktime; audio/m4a,
+# not audio/mp4). Matroska is not supported at all.
 get_mime_type() {
   local path="$1"
   local ext="${path##*.}"
   ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
   case "$ext" in
     mp4) echo "video/mp4" ;;
-    mov) echo "video/quicktime" ;;
-    avi) echo "video/x-msvideo" ;;
-    mkv) echo "video/x-matroska" ;;
+    mov) echo "video/mov" ;;
+    avi) echo "video/avi" ;;
+    mpeg) echo "video/mpeg" ;;
+    mpg) echo "video/mpg" ;;
     webm) echo "video/webm" ;;
-    mp3) echo "audio/mpeg" ;;
+    wmv) echo "video/wmv" ;;
+    3gp|3gpp) echo "video/3gpp" ;;
+    mkv)
+      echo "Error: Matroska (.mkv) is not supported by the Gemini Interactions API." >&2
+      echo "  Remux to MP4 first: ffmpeg -i \"$path\" -c copy \"${path%.*}.mp4\"" >&2
+      return 1
+      ;;
+    mp3) echo "audio/mp3" ;;
     wav) echo "audio/wav" ;;
     aac) echo "audio/aac" ;;
     ogg) echo "audio/ogg" ;;
     flac) echo "audio/flac" ;;
-    m4a) echo "audio/mp4" ;;
+    m4a) echo "audio/m4a" ;;
+    opus) echo "audio/opus" ;;
+    aiff|aif) echo "audio/aiff" ;;
     *) file -b --mime-type "$path" ;;
   esac
 }
@@ -230,12 +260,9 @@ if [[ -z "$USER_PROMPT" ]]; then
   USER_PROMPT="Create an engaging edit that syncs perfectly with the music"
 fi
 
-# Build the generateContent request
-PROMPT_TEXT="You are an expert video editor with years of experience creating viral edits, music videos, and trailers.
-
-Watch this video carefully. Listen to this audio track. Feel the rhythm, the energy, the emotion.
-
-USER'S VISION: ${USER_PROMPT}
+# Build the Interactions API request. Static editing expertise goes in
+# system_instruction; the per-run content (files + user's vision) is the input.
+SYSTEM_TEXT="You are an expert video editor with years of experience creating viral edits, music videos, and trailers.
 
 Your job is to create an edit that:
 
@@ -265,27 +292,35 @@ OUTPUT REQUIREMENTS:
 
 Return the edit plan."
 
-# Escape prompt text for JSON
-ESCAPED_PROMPT_TEXT=$(printf '%s' "$PROMPT_TEXT" | jq -Rs '.')
+USER_TEXT="Watch this video carefully. Listen to this audio track. Feel the rhythm, the energy, the emotion.
+
+USER'S VISION: ${USER_PROMPT}"
 
 # Build request body
 REQUEST_BODY=$(jq -n \
+  --arg model "$MODEL" \
+  --arg system_text "$SYSTEM_TEXT" \
+  --arg user_text "$USER_TEXT" \
   --arg video_uri "$VIDEO_URI" \
   --arg video_mime "$VIDEO_MIME" \
   --arg audio_uri "$AUDIO_URI" \
   --arg audio_mime "$AUDIO_MIME" \
-  --argjson prompt_text "$ESCAPED_PROMPT_TEXT" \
+  --arg resolution "$VIDEO_RESOLUTION" \
+  --arg thinking "$THINKING_LEVEL" \
   '{
-    "contents": [{
-      "parts": [
-        {"file_data": {"mime_type": $video_mime, "file_uri": $video_uri}},
-        {"file_data": {"mime_type": $audio_mime, "file_uri": $audio_uri}},
-        {"text": $prompt_text}
-      ]
-    }],
-    "generationConfig": {
-      "responseMimeType": "application/json",
-      "responseJsonSchema": {
+    "model": $model,
+    "system_instruction": $system_text,
+    "input": [
+      ({"type": "video", "uri": $video_uri, "mime_type": $video_mime}
+        + (if $resolution != "" then {"resolution": $resolution} else {} end)),
+      {"type": "audio", "uri": $audio_uri, "mime_type": $audio_mime},
+      {"type": "text", "text": $user_text}
+    ],
+    "store": false,
+    "response_format": {
+      "type": "text",
+      "mime_type": "application/json",
+      "schema": {
         "type": "object",
         "properties": {
           "audio_start": {
@@ -326,28 +361,19 @@ REQUEST_BODY=$(jq -n \
         "required": ["audio_start", "audio_duration", "clips"]
       }
     }
-  }')
+  }
+  + (if $thinking != "" then {"generation_config": {"thinking_level": $thinking}} else {} end)')
 
 echo "Generating edit plan..." >&2
 
-# Call Gemini with timeout and single retry
-generate() {
-  curl -s --max-time 300 "${BASE_URL}/v1beta/models/${MODEL}:generateContent" \
-    -H "x-goog-api-key: ${GEMINI_API_KEY}" \
-    -H "Content-Type: application/json" \
-    -X POST \
-    -d "$REQUEST_BODY"
-}
-
-RESPONSE=$(generate)
-
-# Retry once on empty response or HTTP error
-if [[ -z "$RESPONSE" ]] || echo "$RESPONSE" | jq -e '.error' > /dev/null 2>&1; then
-  ERROR_MSG=$(echo "$RESPONSE" | jq -r '.error.message // "empty response"' 2>/dev/null || echo "empty response")
-  echo "  First attempt failed (${ERROR_MSG}), retrying in 5s..." >&2
-  sleep 5
-  RESPONSE=$(generate)
-fi
+# Call Gemini. One attempt — retry policy belongs to the caller. Failures
+# surface below after the file-lifecycle block so uploads are never orphaned
+# without their ECLIPTIC_FILES line (or their --cleanup deletion).
+RESPONSE=$(curl -s --max-time 600 "${BASE_URL}/v1beta/interactions" \
+  -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+  -H "Content-Type: application/json" \
+  -X POST \
+  -d "$REQUEST_BODY")
 
 # Cleanup or preserve uploaded files. Default is preserve (48h TTL).
 if [[ "$REUSE_MODE" == false ]]; then
@@ -367,12 +393,18 @@ if [[ "$REUSE_MODE" == false ]]; then
   fi
 fi
 
-# Extract the text response
-PLAN=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text // empty')
+# Extract the text response from the last model_output step. .steps?[]? (not
+# .steps[]?) so a non-object response (error payloads can be arrays) yields
+# empty instead of a jq crash.
+PLAN=$(echo "$RESPONSE" | jq -r '[.steps?[]? | select(.type == "model_output")] | last | [.content?[]? | select(.type == "text") | .text] | add // empty')
 
 if [[ -z "$PLAN" ]]; then
-  echo "Error: Failed to get edit plan from Gemini" >&2
-  echo "Response: $(echo "$RESPONSE" | jq -r '.error.message // "Unknown error"')" >&2
+  if [[ -z "$RESPONSE" ]]; then
+    echo "Error: Empty response from Gemini (network failure or timeout)" >&2
+  else
+    echo "Error: Failed to get edit plan from Gemini" >&2
+    echo "Response: $(echo "$RESPONSE" | jq -r 'if type == "array" then .[0] else . end | .error.message? // .status? // "malformed response"' 2>/dev/null || echo "unparseable response")" >&2
+  fi
   exit 1
 fi
 

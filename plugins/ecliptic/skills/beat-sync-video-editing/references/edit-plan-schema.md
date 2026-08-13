@@ -9,7 +9,7 @@
   "properties": {
     "audio_start": {
       "type": "string",
-      "pattern": "^[0-9]{1,3}:[0-9]{2}$",
+      "pattern": "^[0-9]{1,3}:[0-5][0-9]$",
       "description": "Start time in the audio track in MM:SS format (e.g. 01:15)"
     },
     "audio_duration": {
@@ -26,7 +26,7 @@
         "properties": {
           "video_start": {
             "type": "string",
-            "pattern": "^[0-9]{1,3}:[0-9]{2}$",
+            "pattern": "^[0-9]{1,3}:[0-5][0-9]$",
             "description": "Start time in the source video in MM:SS format (e.g. 02:30)"
           },
           "duration": {
@@ -69,7 +69,7 @@ This aligns with Gemini's native timestamp format for referring to moments in vi
 7. **Positive clip duration**: Every clip's `duration > 0`
 8. **Duration sum match**: Sum of all clip durations must equal `audio_duration` within 0.5s tolerance
 
-### Soft Rules (warnings)
+### Soft Rules (guidance — not checked by validate-plan.sh)
 
 - Clips with `duration < 0.1` may produce glitchy output (too few frames)
 - Clips with `duration > 30` may feel static in a beat-synced edit
