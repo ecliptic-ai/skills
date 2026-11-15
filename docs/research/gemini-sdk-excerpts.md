@@ -45,7 +45,7 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 7883: export declare type GoogleGenAIInteraction = GoogleGenAIResponseWithSdkHttpResponse<Omit<Interactions.Interaction, "steps"> & {
 7884:     steps: Interactions.Step[];
 7885: }>;
-7886: 
+7886:
 7887: /**
 ```
 
@@ -93,7 +93,7 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 16782:     summary?: Array<ThoughtSummaryContent> | undefined;
 16783:     type: "thought";
 16784: };
-16785: 
+16785:
 16786: declare type ThoughtSummary$ = ThoughtSummaryDelta;
 ```
 
@@ -127,7 +127,7 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 19535:      */
 19536:     uri?: string | undefined;
 19537: };
-19538: 
+19538:
 19539: /**
 19540:  * The mime type of the video.
 ```
@@ -157,7 +157,7 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 16224:     start_offset?: string | undefined;
 16225:     type: "static";
 16226: };
-16227: 
+16227:
 16228: /**
 ```
 
@@ -187,7 +187,7 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 16676:     } | undefined;
 16677:     type: "text";
 16678: };
-16679: 
+16679:
 16680: /**
 16681:  * @license
 16682:  * Copyright 2026 Google LLC
@@ -233,4 +233,3 @@ Fetched independently on 2026-11-14 from `@google/genai@3.3.0`, `package/dist/ge
 ```typescript
 12600:     generateContentStream: (params: types.GenerateContentParameters) => Promise<AsyncGenerator<types.GenerateContentResponse>>;
 ```
-
