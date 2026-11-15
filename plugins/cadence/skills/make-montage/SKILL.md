@@ -51,7 +51,7 @@ Pure DSP, not in the Gemini conversation. The full beat grid stays server-side �
 reason-find-action-moments(focusPrompt?: "<optional refinement>")
 ```
 
-Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand. The API samples video at a fixed 1 frame/second here, so moment timestamps carry ~±0.5s uncertainty — `reason-plan-edit` compensates by re-examining each anchor at 24 fps before applying the plan.
+Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand. The API samples video at a fixed 1 frame/second here, so moment timestamps carry ~±0.5s uncertainty — `reason-plan-edit` compensates by re-examining each anchor at 24 fps before saving the proposal.
 
 ### 4. Pick the energy segment
 
@@ -61,39 +61,54 @@ reason-pick-energy-segment(targetDurationS: 30, focusPrompt?: "<optional>")
 
 Gemini picks the best audio window; the server snaps the bounds to the detected beat grid (never ask the model for exact beat times). Returns `{ segmentStartS, segmentEndS, reasoning, usage }`; segment is stored on the session for planning.
 
-### 5. Plan the edit (and apply it)
+### 5. Propose, inspect, and edit
 
 ```
 reason-plan-edit(stylePrompt?: "<arrangement direction>")
 ```
 
-Pulls moments + segment from the session, asks Gemini to plan clip placement (with per-clip anchor metadata + reasoning), then **refines each planned anchor in a second perception pass** — a targeted high-fps (24 fps) look at a short excerpt around each anchor pins the true impact frame, compensating for discovery's fixed 1 fps sampling — and **applies the plan to the timeline directly**. Returns a summary: `{ clipCount, issueCount, errorCount, warningCount, clipIds, segmentBounds, totalGeminiTokens, anchorRefinement: { refined, meanAbsShiftS, maxAbsShiftS } }`.
+Uses stored moments and segment, then refines each anchor at 24 fps. Returns
+`planPath`, `journalPath`, `summaryLogPath`, clip count, segment bounds, token
+usage, and refinement statistics. The active timeline stays unchanged.
 
-Each clip Gemini produces has an *anchor* — the source frame that should land on a specific beat on the output timeline — plus `buildupS`/`resolutionS` reservations that determine source range and timeline position. A clip can span multiple beat intervals if the moment needs room (explosions, reveals).
+Read `journalPath` for Gemini's complete requests, responses, thoughts, usage,
+and API errors; each call and refinement retry is recorded before parsing.
+Preserve that JSONL as raw evidence. If output is malformed, the error exposes
+the journal path even when no proposal exists.
 
-### 6. Resolve issues (only if needed)
+Read and edit the standalone JSON at `planPath`. Use seconds throughout:
 
-If `errorCount > 0`, the timeline has overlaps or out-of-bounds clips. Warnings (gaps, small drift) are okay to ignore.
-
-```
-timeline-list-issues → { issues: [{ type, severity, affectedClipIds, message, deltaS }] }
-```
-
-For each error, inspect the affected clips:
-
-```
-timeline-inspect-clip(clipId) → { source, positionS, durationS, anchor, meta: { description, reasoning, intensity, origin } }
-```
-
-Decide which clip to modify based on the reasoning (e.g. "this clip's resolution is a low-motion dust-settle — trim it; the next clip's buildup is a critical dodge setup — keep it"). Apply the fix:
-
-```
-timeline-update-clip(clipId: "clip-16", sourceEndS: <new value>)   // trim a clip
-timeline-remove-clip(clipId: "clip-9")                             // drop a clip
-timeline-insert-clip(sourcePath, sourceStartS, sourceEndS, positionS, description)  // fill a gap
+```json
+{
+  "audioPath": "/absolute/audio.mp3",
+  "segmentBounds": { "startS": 10, "endS": 12 },
+  "clips": [{
+    "sourcePath": "/absolute/video.mp4",
+    "sourceStartS": 30, "sourceEndS": 32, "positionS": 0,
+    "description": "Impact",
+    "anchor": { "sourceTimestampS": 31, "beatS": 1, "buildupS": 1, "resolutionS": 1 }
+  }]
+}
 ```
 
-Each update revalidates. Loop until `timeline-list-issues` returns no errors.
+`positionS` and `anchor.beatS` are relative to the output timeline;
+`segmentBounds` are absolute audio offsets. Optional clip fields include
+`reasoning` and `intensity` (0–10). Use the evidence and creative intent to
+resolve source ranges, placement, and pacing. Finish inspection before import.
+
+### 6. Load the inspected proposal
+
+```
+timeline-load-plan(logPath: "<planPath>")
+```
+
+The loader validates field types, finite numeric values, source bounds, and
+geometry before replacing the timeline and audio. On rejection, edit the file
+using the reported field or clip issue and retry; the prior timeline remains
+intact. A successful load returns clip IDs and error/warning counts. Inspect
+warnings with `timeline-list-issues`; resolve them according to creative intent.
+Use `timeline-inspect-clip` for loaded clip metadata. Render only after the
+intended proposal is loaded and error count is zero.
 
 ### 7. Render
 

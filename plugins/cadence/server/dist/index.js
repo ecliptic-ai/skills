@@ -2683,18 +2683,18 @@ var require_validate = __commonJS({
         const { schemaCode } = this;
         this.fail((0, codegen_1._)`${schemaCode} !== undefined && (${(0, codegen_1.or)(this.invalid$data(), condition)})`);
       }
-      error(append, errorParams, errorPaths) {
+      error(append2, errorParams, errorPaths) {
         if (errorParams) {
           this.setParams(errorParams);
-          this._error(append, errorPaths);
+          this._error(append2, errorPaths);
           this.setParams({});
           return;
         }
-        this._error(append, errorPaths);
+        this._error(append2, errorPaths);
       }
-      _error(append, errorPaths) {
+      _error(append2, errorPaths) {
         ;
-        (append ? errors_1.reportExtraError : errors_1.reportError)(this, this.def.error, errorPaths);
+        (append2 ? errors_1.reportExtraError : errors_1.reportError)(this, this.def.error, errorPaths);
       }
       $dataError() {
         (0, errors_1.reportError)(this, this.def.$dataError || errors_1.keyword$DataError);
@@ -2998,7 +2998,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve7.call(this, root, ref);
+      let _sch = resolve8.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a4 = root.localRefs) === null || _a4 === void 0 ? void 0 : _a4[ref];
         const { schemaId } = this.opts;
@@ -3025,7 +3025,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve7(root, ref) {
+    function resolve8(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3656,7 +3656,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve7(baseURI, relativeURI, options) {
+    function resolve8(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const { parsed: baseParsed, malformedAuthorityOrPort: baseMalformed } = parseWithStatus(baseURI, schemelessOptions);
       const { parsed: relativeParsed, malformedAuthorityOrPort: relativeMalformed } = parseWithStatus(relativeURI, schemelessOptions);
@@ -3940,7 +3940,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve7,
+      resolve: resolve8,
       resolveComponent,
       equal,
       serialize: serialize2,
@@ -7193,7 +7193,7 @@ var require_p_retry = __commonJS({
       return error51;
     };
     var isNetworkError = (errorMessage) => networkErrorMsgs.includes(errorMessage);
-    var pRetry2 = (input, options) => new Promise((resolve7, reject) => {
+    var pRetry2 = (input, options) => new Promise((resolve8, reject) => {
       options = {
         onFailedAttempt: () => {
         },
@@ -7203,7 +7203,7 @@ var require_p_retry = __commonJS({
       const operation = retry2.operation(options);
       operation.attempt(async (attemptNumber) => {
         try {
-          resolve7(await input(attemptNumber));
+          resolve8(await input(attemptNumber));
         } catch (error51) {
           if (!(error51 instanceof Error)) {
             reject(new TypeError(`Non-error was thrown: "${error51}". You should only throw errors.`));
@@ -7737,8 +7737,8 @@ var require_retry3 = __commonJS({
       }
       const delay2 = getNextRetryDelay(config2);
       err2.config.retryConfig.currentRetryAttempt += 1;
-      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay2) : new Promise((resolve7) => {
-        setTimeout(resolve7, delay2);
+      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay2) : new Promise((resolve8) => {
+        setTimeout(resolve8, delay2);
       });
       if (config2.onRetryAttempt) {
         await config2.onRetryAttempt(err2);
@@ -8514,8 +8514,8 @@ var require_helpers = __commonJS({
     function req(url2, opts = {}) {
       const href = typeof url2 === "string" ? url2 : url2.href;
       const req2 = (href.startsWith("https:") ? https2 : http3).request(url2, opts);
-      const promise2 = new Promise((resolve7, reject) => {
-        req2.once("response", resolve7).once("error", reject).end();
+      const promise2 = new Promise((resolve8, reject) => {
+        req2.once("response", resolve8).once("error", reject).end();
       });
       req2.then = promise2.then.bind(promise2);
       return req2;
@@ -8692,7 +8692,7 @@ var require_parse_proxy_response = __commonJS({
     var debug_1 = __importDefault(require_src());
     var debug = (0, debug_1.default)("https-proxy-agent:parse-proxy-response");
     function parseProxyResponse(socket) {
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         let buffersLength = 0;
         const buffers = [];
         function read() {
@@ -8758,7 +8758,7 @@ var require_parse_proxy_response = __commonJS({
           }
           debug("got proxy server response: %o %o", firstLine, headers);
           cleanup();
-          resolve7({
+          resolve8({
             connect: {
               statusCode,
               statusText,
@@ -9000,7 +9000,7 @@ var require_ponyfill_es2018 = __commonJS({
         return new originalPromise(executor);
       }
       function promiseResolvedWith(value) {
-        return newPromise((resolve7) => resolve7(value));
+        return newPromise((resolve8) => resolve8(value));
       }
       function promiseRejectedWith(reason) {
         return originalPromiseReject(reason);
@@ -9170,8 +9170,8 @@ var require_ponyfill_es2018 = __commonJS({
         return new TypeError("Cannot " + name + " a stream using a released reader");
       }
       function defaultReaderClosedPromiseInitialize(reader) {
-        reader._closedPromise = newPromise((resolve7, reject) => {
-          reader._closedPromise_resolve = resolve7;
+        reader._closedPromise = newPromise((resolve8, reject) => {
+          reader._closedPromise_resolve = resolve8;
           reader._closedPromise_reject = reject;
         });
       }
@@ -9345,8 +9345,8 @@ var require_ponyfill_es2018 = __commonJS({
           }
           let resolvePromise;
           let rejectPromise;
-          const promise2 = newPromise((resolve7, reject) => {
-            resolvePromise = resolve7;
+          const promise2 = newPromise((resolve8, reject) => {
+            resolvePromise = resolve8;
             rejectPromise = reject;
           });
           const readRequest = {
@@ -9451,8 +9451,8 @@ var require_ponyfill_es2018 = __commonJS({
           const reader = this._reader;
           let resolvePromise;
           let rejectPromise;
-          const promise2 = newPromise((resolve7, reject) => {
-            resolvePromise = resolve7;
+          const promise2 = newPromise((resolve8, reject) => {
+            resolvePromise = resolve8;
             rejectPromise = reject;
           });
           const readRequest = {
@@ -10471,8 +10471,8 @@ var require_ponyfill_es2018 = __commonJS({
           }
           let resolvePromise;
           let rejectPromise;
-          const promise2 = newPromise((resolve7, reject) => {
-            resolvePromise = resolve7;
+          const promise2 = newPromise((resolve8, reject) => {
+            resolvePromise = resolve8;
             rejectPromise = reject;
           });
           const readIntoRequest = {
@@ -10784,10 +10784,10 @@ var require_ponyfill_es2018 = __commonJS({
           wasAlreadyErroring = true;
           reason = void 0;
         }
-        const promise2 = newPromise((resolve7, reject) => {
+        const promise2 = newPromise((resolve8, reject) => {
           stream._pendingAbortRequest = {
             _promise: void 0,
-            _resolve: resolve7,
+            _resolve: resolve8,
             _reject: reject,
             _reason: reason,
             _wasAlreadyErroring: wasAlreadyErroring
@@ -10804,9 +10804,9 @@ var require_ponyfill_es2018 = __commonJS({
         if (state2 === "closed" || state2 === "errored") {
           return promiseRejectedWith(new TypeError(`The stream (in ${state2} state) is not in the writable state and cannot be closed`));
         }
-        const promise2 = newPromise((resolve7, reject) => {
+        const promise2 = newPromise((resolve8, reject) => {
           const closeRequest = {
-            _resolve: resolve7,
+            _resolve: resolve8,
             _reject: reject
           };
           stream._closeRequest = closeRequest;
@@ -10819,9 +10819,9 @@ var require_ponyfill_es2018 = __commonJS({
         return promise2;
       }
       function WritableStreamAddWriteRequest(stream) {
-        const promise2 = newPromise((resolve7, reject) => {
+        const promise2 = newPromise((resolve8, reject) => {
           const writeRequest = {
-            _resolve: resolve7,
+            _resolve: resolve8,
             _reject: reject
           };
           stream._writeRequests.push(writeRequest);
@@ -11437,8 +11437,8 @@ var require_ponyfill_es2018 = __commonJS({
         return new TypeError("Cannot " + name + " a stream using a released writer");
       }
       function defaultWriterClosedPromiseInitialize(writer) {
-        writer._closedPromise = newPromise((resolve7, reject) => {
-          writer._closedPromise_resolve = resolve7;
+        writer._closedPromise = newPromise((resolve8, reject) => {
+          writer._closedPromise_resolve = resolve8;
           writer._closedPromise_reject = reject;
           writer._closedPromiseState = "pending";
         });
@@ -11474,8 +11474,8 @@ var require_ponyfill_es2018 = __commonJS({
         writer._closedPromiseState = "resolved";
       }
       function defaultWriterReadyPromiseInitialize(writer) {
-        writer._readyPromise = newPromise((resolve7, reject) => {
-          writer._readyPromise_resolve = resolve7;
+        writer._readyPromise = newPromise((resolve8, reject) => {
+          writer._readyPromise_resolve = resolve8;
           writer._readyPromise_reject = reject;
         });
         writer._readyPromiseState = "pending";
@@ -11562,7 +11562,7 @@ var require_ponyfill_es2018 = __commonJS({
         source._disturbed = true;
         let shuttingDown = false;
         let currentWrite = promiseResolvedWith(void 0);
-        return newPromise((resolve7, reject) => {
+        return newPromise((resolve8, reject) => {
           let abortAlgorithm;
           if (signal !== void 0) {
             abortAlgorithm = () => {
@@ -11707,7 +11707,7 @@ var require_ponyfill_es2018 = __commonJS({
             if (isError) {
               reject(error51);
             } else {
-              resolve7(void 0);
+              resolve8(void 0);
             }
             return null;
           }
@@ -11988,8 +11988,8 @@ var require_ponyfill_es2018 = __commonJS({
         let branch1;
         let branch2;
         let resolveCancelPromise;
-        const cancelPromise = newPromise((resolve7) => {
-          resolveCancelPromise = resolve7;
+        const cancelPromise = newPromise((resolve8) => {
+          resolveCancelPromise = resolve8;
         });
         function pullAlgorithm() {
           if (reading) {
@@ -12080,8 +12080,8 @@ var require_ponyfill_es2018 = __commonJS({
         let branch1;
         let branch2;
         let resolveCancelPromise;
-        const cancelPromise = newPromise((resolve7) => {
-          resolveCancelPromise = resolve7;
+        const cancelPromise = newPromise((resolve8) => {
+          resolveCancelPromise = resolve8;
         });
         function forwardReaderError(thisReader) {
           uponRejection(thisReader._closedPromise, (r2) => {
@@ -12861,8 +12861,8 @@ var require_ponyfill_es2018 = __commonJS({
           const writableHighWaterMark = ExtractHighWaterMark(writableStrategy, 1);
           const writableSizeAlgorithm = ExtractSizeAlgorithm(writableStrategy);
           let startPromise_resolve;
-          const startPromise = newPromise((resolve7) => {
-            startPromise_resolve = resolve7;
+          const startPromise = newPromise((resolve8) => {
+            startPromise_resolve = resolve8;
           });
           InitializeTransformStream(this, startPromise, writableHighWaterMark, writableSizeAlgorithm, readableHighWaterMark, readableSizeAlgorithm);
           SetUpTransformStreamDefaultControllerFromTransformer(this, transformer);
@@ -12955,8 +12955,8 @@ var require_ponyfill_es2018 = __commonJS({
         if (stream._backpressureChangePromise !== void 0) {
           stream._backpressureChangePromise_resolve();
         }
-        stream._backpressureChangePromise = newPromise((resolve7) => {
-          stream._backpressureChangePromise_resolve = resolve7;
+        stream._backpressureChangePromise = newPromise((resolve8) => {
+          stream._backpressureChangePromise_resolve = resolve8;
         });
         stream._backpressure = backpressure;
       }
@@ -13124,8 +13124,8 @@ var require_ponyfill_es2018 = __commonJS({
           return controller._finishPromise;
         }
         const readable2 = stream._readable;
-        controller._finishPromise = newPromise((resolve7, reject) => {
-          controller._finishPromise_resolve = resolve7;
+        controller._finishPromise = newPromise((resolve8, reject) => {
+          controller._finishPromise_resolve = resolve8;
           controller._finishPromise_reject = reject;
         });
         const cancelPromise = controller._cancelAlgorithm(reason);
@@ -13151,8 +13151,8 @@ var require_ponyfill_es2018 = __commonJS({
           return controller._finishPromise;
         }
         const readable2 = stream._readable;
-        controller._finishPromise = newPromise((resolve7, reject) => {
-          controller._finishPromise_resolve = resolve7;
+        controller._finishPromise = newPromise((resolve8, reject) => {
+          controller._finishPromise_resolve = resolve8;
           controller._finishPromise_reject = reject;
         });
         const flushPromise = controller._flushAlgorithm();
@@ -13182,8 +13182,8 @@ var require_ponyfill_es2018 = __commonJS({
           return controller._finishPromise;
         }
         const writable2 = stream._writable;
-        controller._finishPromise = newPromise((resolve7, reject) => {
-          controller._finishPromise_resolve = resolve7;
+        controller._finishPromise = newPromise((resolve8, reject) => {
+          controller._finishPromise_resolve = resolve8;
           controller._finishPromise_reject = reject;
         });
         const cancelPromise = controller._cancelAlgorithm(reason);
@@ -15134,7 +15134,7 @@ import zlib from "node:zlib";
 import Stream2, { PassThrough as PassThrough3, pipeline as pump } from "node:stream";
 import { Buffer as Buffer7 } from "node:buffer";
 async function fetch2(url2, options_) {
-  return new Promise((resolve7, reject) => {
+  return new Promise((resolve8, reject) => {
     const request = new Request2(url2, options_);
     const { parsedURL, options } = getNodeRequestOptions(request);
     if (!supportedSchemas.has(parsedURL.protocol)) {
@@ -15143,7 +15143,7 @@ async function fetch2(url2, options_) {
     if (parsedURL.protocol === "data:") {
       const data = dist_default(request.url);
       const response2 = new Response2(data, { headers: { "Content-Type": data.typeFull } });
-      resolve7(response2);
+      resolve8(response2);
       return;
     }
     const send = (parsedURL.protocol === "https:" ? https : http2).request;
@@ -15265,7 +15265,7 @@ async function fetch2(url2, options_) {
             if (responseReferrerPolicy) {
               requestOptions.referrerPolicy = responseReferrerPolicy;
             }
-            resolve7(fetch2(new Request2(locationURL, requestOptions)));
+            resolve8(fetch2(new Request2(locationURL, requestOptions)));
             finalize2();
             return;
           }
@@ -15298,7 +15298,7 @@ async function fetch2(url2, options_) {
       const codings = headers.get("Content-Encoding");
       if (!request.compress || request.method === "HEAD" || codings === null || response_.statusCode === 204 || response_.statusCode === 304) {
         response = new Response2(body, responseOptions);
-        resolve7(response);
+        resolve8(response);
         return;
       }
       const zlibOptions = {
@@ -15312,7 +15312,7 @@ async function fetch2(url2, options_) {
           }
         });
         response = new Response2(body, responseOptions);
-        resolve7(response);
+        resolve8(response);
         return;
       }
       if (codings === "deflate" || codings === "x-deflate") {
@@ -15336,12 +15336,12 @@ async function fetch2(url2, options_) {
             });
           }
           response = new Response2(body, responseOptions);
-          resolve7(response);
+          resolve8(response);
         });
         raw.once("end", () => {
           if (!response) {
             response = new Response2(body, responseOptions);
-            resolve7(response);
+            resolve8(response);
           }
         });
         return;
@@ -15353,11 +15353,11 @@ async function fetch2(url2, options_) {
           }
         });
         response = new Response2(body, responseOptions);
-        resolve7(response);
+        resolve8(response);
         return;
       }
       response = new Response2(body, responseOptions);
-      resolve7(response);
+      resolve8(response);
     });
     writeToStream(request_, request).catch(reject);
   });
@@ -15429,7 +15429,7 @@ var require_gaxios = __commonJS({
     var retry_js_1 = require_retry3();
     var stream_1 = __require("stream");
     var interceptor_js_1 = require_interceptor();
-    var randomUUID = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
+    var randomUUID4 = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
     var HTTP_STATUS_NO_CONTENT = 204;
     var Gaxios = class {
       agentCache = /* @__PURE__ */ new Map();
@@ -15702,7 +15702,7 @@ var require_gaxios = __commonJS({
          */
         ["Blob", "File", "FormData"].includes(opts.data?.constructor?.name || "");
         if (opts.multipart?.length) {
-          const boundary = await randomUUID();
+          const boundary = await randomUUID4();
           preparedHeaders.set("content-type", `multipart/related; boundary=${boundary}`);
           opts.body = stream_1.Readable.from(this.getMultipartRequest(opts.multipart, boundary));
         } else if (shouldDirectlyPassData) {
@@ -15871,9 +15871,9 @@ Content-Type: ${partContentType}\r
        * @param append headers to append/overwrite with
        * @returns the base headers instance with merged `Headers`
        */
-      static mergeHeaders(base, ...append) {
+      static mergeHeaders(base, ...append2) {
         base = base instanceof Headers ? base : new Headers(base);
-        for (const headers of append) {
+        for (const headers of append2) {
           const add = headers instanceof Headers ? headers : new Headers(headers);
           add.forEach((value, key) => {
             key === "set-cookie" ? base.append(key, value) : base.set(key, value);
@@ -21425,7 +21425,7 @@ var require_jwtaccess = __commonJS({
         }
       }
       fromStreamAsync(inputStream) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           if (!inputStream) {
             reject(new Error("Must pass in a stream containing the service account auth settings."));
           }
@@ -21434,7 +21434,7 @@ var require_jwtaccess = __commonJS({
             try {
               const data = JSON.parse(s2);
               this.fromJSON(data);
-              resolve7();
+              resolve8();
             } catch (err2) {
               reject(err2);
             }
@@ -21673,7 +21673,7 @@ var require_jwtclient = __commonJS({
         }
       }
       fromStreamAsync(inputStream) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           if (!inputStream) {
             throw new Error("Must pass in a stream containing the service account auth settings.");
           }
@@ -21682,7 +21682,7 @@ var require_jwtclient = __commonJS({
             try {
               const data = JSON.parse(s2);
               this.fromJSON(data);
-              resolve7();
+              resolve8();
             } catch (e2) {
               reject(e2);
             }
@@ -21815,7 +21815,7 @@ var require_refreshclient = __commonJS({
         }
       }
       async fromStreamAsync(inputStream) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           if (!inputStream) {
             return reject(new Error("Must pass in a stream containing the user refresh token."));
           }
@@ -21824,7 +21824,7 @@ var require_refreshclient = __commonJS({
             try {
               const data = JSON.parse(s2);
               this.fromJSON(data);
-              return resolve7();
+              return resolve8();
             } catch (err2) {
               return reject(err2);
             }
@@ -23657,7 +23657,7 @@ var require_pluggable_auth_handler = __commonJS({
        * @return A promise that resolves with the executable response.
        */
       retrieveResponseFromExecutable(envMap) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           const child = childProcess.spawn(this.commandComponents[0], this.commandComponents.slice(1), {
             env: { ...process.env, ...Object.fromEntries(envMap) }
           });
@@ -23679,7 +23679,7 @@ var require_pluggable_auth_handler = __commonJS({
               try {
                 const responseJson = JSON.parse(output);
                 const response = new executable_response_1.ExecutableResponse(responseJson);
-                return resolve7(response);
+                return resolve8(response);
               } catch (error51) {
                 if (error51 instanceof executable_response_1.ExecutableResponseError) {
                   return reject(error51);
@@ -24871,7 +24871,7 @@ var require_googleauth = __commonJS({
         }
       }
       fromStreamAsync(inputStream, options) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           if (!inputStream) {
             throw new Error("Must pass in a stream containing the Google auth settings.");
           }
@@ -24881,7 +24881,7 @@ var require_googleauth = __commonJS({
               try {
                 const data = JSON.parse(chunks.join(""));
                 const r2 = this._cacheClientFromJSON(data, options);
-                return resolve7(r2);
+                return resolve8(r2);
               } catch (err2) {
                 if (!this.keyFilename)
                   throw err2;
@@ -24891,7 +24891,7 @@ var require_googleauth = __commonJS({
                 });
                 this.cachedCredential = client2;
                 this.setGapicJWTValues(client2);
-                return resolve7(client2);
+                return resolve8(client2);
               }
             } catch (err2) {
               return reject(err2);
@@ -24927,17 +24927,17 @@ var require_googleauth = __commonJS({
        * Run the Google Cloud SDK command that prints the default project ID
        */
       async getDefaultServiceProjectId() {
-        return new Promise((resolve7) => {
+        return new Promise((resolve8) => {
           (0, child_process_1.exec)("gcloud config config-helper --format json", (err2, stdout) => {
             if (!err2 && stdout) {
               try {
                 const projectId = JSON.parse(stdout).configuration.properties.core.project;
-                resolve7(projectId);
+                resolve8(projectId);
                 return;
               } catch (e2) {
               }
             }
-            resolve7(null);
+            resolve8(null);
           });
         });
       }
@@ -51234,7 +51234,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve7) => setTimeout(resolve7, pollInterval));
+        await new Promise((resolve8) => setTimeout(resolve8, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error51) {
@@ -51251,7 +51251,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve7, reject) => {
+    return new Promise((resolve8, reject) => {
       const earlyReject = (error51) => {
         reject(error51);
       };
@@ -51329,7 +51329,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve7(parseResult.data);
+            resolve8(parseResult.data);
           }
         } catch (error51) {
           reject(error51);
@@ -51590,12 +51590,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve7, reject) => {
+    return new Promise((resolve8, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve7, interval);
+      const timeoutId = setTimeout(resolve8, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -52686,7 +52686,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve7) => setTimeout(resolve7, pollInterval));
+      await new Promise((resolve8) => setTimeout(resolve8, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -53350,12 +53350,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve7) => {
+    return new Promise((resolve8) => {
       const json4 = serializeMessage(message);
       if (this._stdout.write(json4)) {
-        resolve7();
+        resolve8();
       } else {
-        this._stdout.once("drain", resolve7);
+        this._stdout.once("drain", resolve8);
       }
     });
   }
@@ -53363,8 +53363,8 @@ var StdioServerTransport = class {
 
 // index.ts
 import { existsSync as existsSync3, readFileSync as readFileSync4 } from "node:fs";
-import { dirname as dirname6, resolve as resolve6 } from "node:path";
-import { fileURLToPath as fileURLToPath7 } from "node:url";
+import { dirname as dirname7, resolve as resolve7 } from "node:path";
+import { fileURLToPath as fileURLToPath8 } from "node:url";
 
 // src/bootstrap.ts
 import { existsSync, mkdirSync, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
@@ -54940,8 +54940,8 @@ var disconnect = (anyProcess) => {
 // node_modules/execa/lib/utils/deferred.js
 var createDeferred = () => {
   const methods = {};
-  const promise2 = new Promise((resolve7, reject) => {
-    Object.assign(methods, { resolve: resolve7, reject });
+  const promise2 = new Promise((resolve8, reject) => {
+    Object.assign(methods, { resolve: resolve8, reject });
   });
   return Object.assign(promise2, methods);
 };
@@ -57614,7 +57614,7 @@ var addPropertiesSync = {
   output: {
     ...addProperties,
     fileUrl: ({ value }) => ({ path: value }),
-    filePath: ({ value: { file: file2, append } }) => ({ path: file2, append }),
+    filePath: ({ value: { file: file2, append: append2 } }) => ({ path: file2, append: append2 }),
     fileNumber: ({ value }) => ({ path: value }),
     iterable: forbiddenIfSync,
     string: forbiddenIfSync,
@@ -58074,9 +58074,9 @@ var logOutputSync = ({ serializedResult, fdNumber, state: state2, verboseInfo, e
 };
 var writeToFiles = (serializedResult, stdioItems, outputFiles) => {
   const fileItems = stdioItems.filter(({ type }) => FILE_TYPES.has(type));
-  for (const { path: path10, append } of fileItems) {
+  for (const { path: path10, append: append2 } of fileItems) {
     const pathString = typeof path10 === "string" ? path10 : path10.toString();
-    if (append || outputFiles.has(pathString)) {
+    if (append2 || outputFiles.has(pathString)) {
       appendFileSync(path10, serializedResult);
     } else {
       outputFiles.add(pathString);
@@ -58620,7 +58620,7 @@ var addPropertiesAsync = {
   output: {
     ...addProperties2,
     fileUrl: ({ value }) => ({ stream: createWriteStream(value) }),
-    filePath: ({ value: { file: file2, append } }) => ({ stream: createWriteStream(file2, append ? { flags: "a" } : {}) }),
+    filePath: ({ value: { file: file2, append: append2 } }) => ({ stream: createWriteStream(file2, append2 ? { flags: "a" } : {}) }),
     webStream: ({ value }) => ({ stream: Writable2.fromWeb(value) }),
     iterable: forbiddenIfAsync,
     asyncIterable: forbiddenIfAsync,
@@ -59266,11 +59266,11 @@ var addConcurrentStream = (concurrentStreams, stream, waitName) => {
   const promises = weakMap.get(stream);
   const promise2 = createDeferred();
   promises.push(promise2);
-  const resolve7 = promise2.resolve.bind(promise2);
-  return { resolve: resolve7, promises };
+  const resolve8 = promise2.resolve.bind(promise2);
+  return { resolve: resolve8, promises };
 };
-var waitForConcurrentStreams = async ({ resolve: resolve7, promises }, subprocess) => {
-  resolve7();
+var waitForConcurrentStreams = async ({ resolve: resolve8, promises }, subprocess) => {
+  resolve8();
   const [isSubprocessExit] = await Promise.race([
     Promise.allSettled([true, subprocess]),
     Promise.all([false, ...promises])
@@ -60758,8 +60758,8 @@ async function bootstrap() {
   }
   const pythonBin = process.env.PYTHON_BIN;
   const beatsScript = process.env.BEATS_SCRIPT;
-  const cacheDir = process.env.CACHE_DIR;
-  if (!pythonBin || !beatsScript || !cacheDir) return;
+  const cacheDir2 = process.env.CACHE_DIR;
+  if (!pythonBin || !beatsScript || !cacheDir2) return;
   const venvRoot = dirname(dirname(pythonBin));
   const pluginData = dirname(venvRoot);
   const requirementsSrc = resolve(dirname(beatsScript), "requirements.txt");
@@ -60768,7 +60768,7 @@ async function bootstrap() {
   const cachedContents = existsSync(requirementsCached) ? readFileSync3(requirementsCached, "utf8") : null;
   if (existsSync(pythonBin) && srcContents === cachedContents) return;
   mkdirSync(pluginData, { recursive: true });
-  mkdirSync(cacheDir, { recursive: true });
+  mkdirSync(cacheDir2, { recursive: true });
   console.error("cadence: bootstrapping Python venv (first run or requirements changed)\u2026");
   try {
     await run("python3", ["-m", "venv", venvRoot]);
@@ -60943,8 +60943,11 @@ function hasErrors() {
   return state.issues.some((i3) => i3.severity === "error");
 }
 function revalidate() {
+  state.issues = validateState(state);
+}
+function validateState(candidate) {
   const issues = [];
-  const clips = state.clips;
+  const clips = candidate.clips;
   for (const c3 of clips) {
     if (c3.source.startS < 0) {
       issues.push({
@@ -61027,8 +61030,8 @@ function revalidate() {
       });
     }
   }
-  if (state.segmentBounds && clips.length > 0) {
-    const expectedDuration = state.segmentBounds.endS - state.segmentBounds.startS;
+  if (candidate.segmentBounds && clips.length > 0) {
+    const expectedDuration = candidate.segmentBounds.endS - candidate.segmentBounds.startS;
     const first = clips[0];
     const last = clips[clips.length - 1];
     const lastEnd = last.positionS + last.durationS;
@@ -61051,7 +61054,7 @@ function revalidate() {
       });
     }
   }
-  state.issues = issues;
+  return issues;
 }
 
 // src/sensors/audio.ts
@@ -61122,16 +61125,77 @@ async function getMetadata(videoPath) {
 }
 
 // src/sensors/reason.ts
-import { mkdir as mkdir2, readFile as readFile2, writeFile as writeFile4 } from "node:fs/promises";
-import { dirname as dirname5, resolve as resolve5 } from "node:path";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
+import { mkdir as mkdir3, readFile as readFile2, writeFile as writeFile5 } from "node:fs/promises";
+import { dirname as dirname6, resolve as resolve6 } from "node:path";
+import { fileURLToPath as fileURLToPath7 } from "node:url";
+import { randomUUID as randomUUID3 } from "node:crypto";
+
+// src/artifacts.ts
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { dirname as dirname3, resolve as resolve3 } from "node:path";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
+var cacheDir = process.env.CACHE_DIR || resolve3(dirname3(fileURLToPath4(import.meta.url)), "../.mcp-cache");
+var queues = /* @__PURE__ */ new Map();
+function journalPathFor(sessionId) {
+  return resolve3(cacheDir, "sessions", `${sessionId}-gemini.jsonl`);
+}
+async function append(path10, record2) {
+  const line = JSON.stringify(record2) + "\n";
+  const next = (queues.get(path10) ?? Promise.resolve()).then(async () => {
+    await mkdir(dirname3(path10), { recursive: true });
+    await appendFile(path10, line, "utf8");
+  });
+  queues.set(path10, next);
+  try {
+    await next;
+  } finally {
+    if (queues.get(path10) === next) queues.delete(path10);
+  }
+}
+function evidenceError(error51, path10) {
+  return new Error(`${error51 instanceof Error ? error51.message : String(error51)} (Gemini journal: ${path10})`, { cause: error51 });
+}
+async function journalInference(path10, api, label, request, invoke) {
+  const callId = randomUUID();
+  const base = { callId, api, label };
+  await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "request", request });
+  let response;
+  try {
+    response = await invoke(request);
+  } catch (error51) {
+    const e2 = error51;
+    await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "error", error: {
+      name: e2?.name,
+      message: e2?.message ?? String(error51),
+      status: e2?.status,
+      code: e2?.code
+    } });
+    throw evidenceError(error51, path10);
+  }
+  await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "response", response });
+  return response;
+}
+function parseEvidenceJson(text, path10) {
+  try {
+    return JSON.parse(text);
+  } catch (error51) {
+    throw evidenceError(error51, path10);
+  }
+}
+async function saveProposal(sessionId, plan) {
+  const path10 = resolve3(cacheDir, "plans", `${sessionId}-${randomUUID()}.json`);
+  await mkdir(dirname3(path10), { recursive: true });
+  await writeFile(path10, JSON.stringify(plan, null, 2), { flag: "wx" });
+  return path10;
+}
 
 // node_modules/@google/genai/dist/node/index.mjs
 var import_p_retry = __toESM(require_p_retry(), 1);
 var import_google_auth_library = __toESM(require_src5(), 1);
 import { createWriteStream as createWriteStream2 } from "fs";
 import * as fs3 from "fs/promises";
-import { writeFile } from "fs/promises";
+import { writeFile as writeFile2 } from "fs/promises";
 import { Readable as Readable5 } from "node:stream";
 import { finished as finished7 } from "node:stream/promises";
 
@@ -66477,14 +66541,14 @@ function __asyncValues(o2) {
   }, i3);
   function verb(n2) {
     i3[n2] = o2[n2] && function(v) {
-      return new Promise(function(resolve7, reject) {
-        v = o2[n2](v), settle(resolve7, reject, v.done, v.value);
+      return new Promise(function(resolve8, reject) {
+        v = o2[n2](v), settle(resolve8, reject, v.done, v.value);
       });
     };
   }
-  function settle(resolve7, reject, d, v) {
+  function settle(resolve8, reject, d, v) {
     Promise.resolve(v).then(function(v2) {
-      resolve7({ value: v2, done: d });
+      resolve8({ value: v2, done: d });
     }, reject);
   }
 }
@@ -73332,8 +73396,8 @@ var LiveMusic = class {
     const url2 = `${websocketBaseUrl}/ws/google.ai.generativelanguage.${apiVersion}.GenerativeService.BidiGenerateMusic?key=${apiKey}`;
     let onopenResolve = () => {
     };
-    const onopenPromise = new Promise((resolve7) => {
-      onopenResolve = resolve7;
+    const onopenPromise = new Promise((resolve8) => {
+      onopenResolve = resolve8;
     });
     const callbacks = params.callbacks;
     const onopenAwaitedCallback = function() {
@@ -73573,8 +73637,8 @@ var Live = class {
     }
     let onopenResolve = () => {
     };
-    const onopenPromise = new Promise((resolve7) => {
-      onopenResolve = resolve7;
+    const onopenPromise = new Promise((resolve8) => {
+      onopenResolve = resolve8;
     });
     const callbacks = params.callbacks;
     const onopenAwaitedCallback = function() {
@@ -73587,8 +73651,8 @@ var Live = class {
     const messageQueue = [];
     let setupCompleteResolve = () => {
     };
-    const setupCompletePromise = new Promise((resolve7) => {
-      setupCompleteResolve = resolve7;
+    const setupCompletePromise = new Promise((resolve8) => {
+      setupCompleteResolve = resolve8;
     });
     const websocketCallbacks = {
       onopen: onopenAwaitedCallback,
@@ -77606,7 +77670,7 @@ function retryIntervalFromResponse(res) {
   return 0;
 }
 async function delay(delay2) {
-  return new Promise((resolve7) => setTimeout(resolve7, delay2));
+  return new Promise((resolve8) => setTimeout(resolve8, delay2));
 }
 var gt = typeof globalThis === "undefined" ? null : globalThis;
 var webWorkerLike = typeof gt === "object" && gt != null && "importScripts" in gt && typeof gt["importScripts"] === "function";
@@ -81180,7 +81244,7 @@ var NodeDownloader = class {
         await finished7(writer);
       } else {
         try {
-          await writeFile(params.downloadPath, response, {
+          await writeFile2(params.downloadPath, response, {
             encoding: "base64"
           });
         } catch (error51) {
@@ -83468,12 +83532,12 @@ function getApiKeyFromEnv() {
 }
 
 // src/files.ts
-import { readFile, stat as stat3, mkdir, writeFile as writeFile2, readFile as readFileRaw } from "node:fs/promises";
-import { basename as basename3, dirname as dirname3, resolve as resolve3 } from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var __dirname2 = dirname3(fileURLToPath4(import.meta.url));
-var CACHE_DIR = process.env.CACHE_DIR || resolve3(__dirname2, "../.mcp-cache");
-var CACHE_PATH = resolve3(CACHE_DIR, "gemini-files.json");
+import { readFile, stat as stat3, mkdir as mkdir2, writeFile as writeFile3, readFile as readFileRaw } from "node:fs/promises";
+import { basename as basename3, dirname as dirname4, resolve as resolve4 } from "node:path";
+import { fileURLToPath as fileURLToPath5 } from "node:url";
+var __dirname2 = dirname4(fileURLToPath5(import.meta.url));
+var CACHE_DIR = process.env.CACHE_DIR || resolve4(__dirname2, "../.mcp-cache");
+var CACHE_PATH = resolve4(CACHE_DIR, "gemini-files.json");
 var cachedClient = null;
 function client() {
   if (!cachedClient) {
@@ -83532,8 +83596,8 @@ function loadCache() {
 var saveChain = Promise.resolve();
 function saveCache(cache) {
   const next = saveChain.then(async () => {
-    await mkdir(dirname3(CACHE_PATH), { recursive: true });
-    await writeFile2(CACHE_PATH, JSON.stringify(cache, null, 2));
+    await mkdir2(dirname4(CACHE_PATH), { recursive: true });
+    await writeFile3(CACHE_PATH, JSON.stringify(cache, null, 2));
   });
   saveChain = next.catch(() => {
   });
@@ -83541,7 +83605,7 @@ function saveCache(cache) {
 }
 async function uploadAndWait(path10, mimeType) {
   const ai = client();
-  const absPath = resolve3(path10);
+  const absPath = resolve4(path10);
   const st = await stat3(absPath);
   const cache = await loadCache();
   const cached2 = cache[absPath];
@@ -83644,13 +83708,14 @@ async function purgeOrphans(dryRun) {
 }
 
 // src/session.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
 import { existsSync as existsSync2, mkdirSync as mkdirSync2 } from "node:fs";
-import { writeFile as writeFile3 } from "node:fs/promises";
-import { dirname as dirname4, resolve as resolve4 } from "node:path";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
-var __dirname3 = dirname4(fileURLToPath5(import.meta.url));
-var CACHE_DIR2 = process.env.CACHE_DIR || resolve4(__dirname3, "../.mcp-cache");
-var SESSION_DIR = resolve4(CACHE_DIR2, "sessions");
+import { writeFile as writeFile4 } from "node:fs/promises";
+import { dirname as dirname5, resolve as resolve5 } from "node:path";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
+var __dirname3 = dirname5(fileURLToPath6(import.meta.url));
+var CACHE_DIR2 = process.env.CACHE_DIR || resolve5(__dirname3, "../.mcp-cache");
+var SESSION_DIR = resolve5(CACHE_DIR2, "sessions");
 var GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 var active = null;
 var turnLock = Promise.resolve();
@@ -83662,8 +83727,9 @@ async function beginSession(project) {
     uploadAndWait(project.videoPath, videoMime),
     uploadAndWait(project.audioPath, audioMime)
   ]);
-  const id = `session-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}`;
-  const warm = await client().interactions.create({
+  const id = `session-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}-${randomUUID2()}`;
+  const journalPath = journalPathFor(id);
+  const warm = await journalInference(journalPath, "interactions.create", "warmup", {
     model: GEMINI_MODEL,
     input: [
       {
@@ -83677,12 +83743,13 @@ async function beginSession(project) {
     ],
     system_instruction: buildSystemInstruction(project),
     generation_config: { thinking_level: "minimal", max_output_tokens: 16 }
-  });
+  }, (request) => client().interactions.create(request));
   if (!warm.id) {
-    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain.");
+    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain. Gemini journal: " + journalPath);
   }
   active = {
     id,
+    journalPath,
     project,
     files: { video, audio },
     lastInteractionId: warm.id,
@@ -83719,6 +83786,7 @@ function sessionStatus() {
   return {
     active: true,
     id: active.id,
+    journalPath: active.journalPath,
     project: active.project,
     turnCount: active.turnCount,
     artifacts: {
@@ -83737,7 +83805,7 @@ async function sendTurn(message, config2 = {}) {
     if (!session.lastInteractionId) {
       throw new Error("Session has no interaction chain head; beginSession must complete before sendTurn.");
     }
-    const interaction = await ai.interactions.create({
+    const interaction = await journalInference(session.journalPath, "interactions.create", "turn", {
       model: GEMINI_MODEL,
       input: message,
       system_instruction: buildSystemInstruction(session.project),
@@ -83753,9 +83821,9 @@ async function sendTurn(message, config2 = {}) {
           schema: config2.responseJsonSchema
         }
       } : {}
-    });
+    }, (request) => ai.interactions.create(request));
     if (!interaction.id) {
-      throw new Error("Interactions API returned no interaction id; cannot continue the session chain.");
+      throw new Error("Interactions API returned no interaction id; cannot continue the session chain. Gemini journal: " + session.journalPath);
     }
     const thoughts = [];
     for (const step of interaction.steps ?? []) {
@@ -83776,7 +83844,7 @@ async function sendTurn(message, config2 = {}) {
       totalTokens: u2.total_tokens ?? 0
     };
     await persistSession(session);
-    return { text: answerText, thoughts, usage };
+    return { text: answerText, thoughts, usage, journalPath: session.journalPath };
   });
   turnLock = next.catch(() => {
   });
@@ -83790,12 +83858,13 @@ function storeSegment(segment) {
 }
 async function persistSession(session) {
   if (!existsSync2(SESSION_DIR)) mkdirSync2(SESSION_DIR, { recursive: true });
-  const path10 = resolve4(SESSION_DIR, `${session.id}.json`);
-  await writeFile3(
+  const path10 = resolve5(SESSION_DIR, `${session.id}.json`);
+  await writeFile4(
     path10,
     JSON.stringify(
       {
         id: session.id,
+        journalPath: session.journalPath,
         project: session.project,
         files: session.files,
         lastInteractionId: session.lastInteractionId,
@@ -83831,9 +83900,9 @@ function requireBeats(audioPath) {
   }
   return analysis;
 }
-var __dirname4 = dirname5(fileURLToPath6(import.meta.url));
-var CACHE_DIR3 = process.env.CACHE_DIR || resolve5(__dirname4, "../../.mcp-cache");
-var LOGS_DIR = resolve5(CACHE_DIR3, "logs");
+var __dirname4 = dirname6(fileURLToPath7(import.meta.url));
+var CACHE_DIR3 = process.env.CACHE_DIR || resolve6(__dirname4, "../../.mcp-cache");
+var LOGS_DIR = resolve6(CACHE_DIR3, "logs");
 function secondsToMmss(s2) {
   if (s2 < 0) throw new Error(`Cannot convert negative seconds to MM:SS: ${s2}`);
   const totalMs = Math.round(s2 * 1e3);
@@ -83851,16 +83920,14 @@ function mmssToSeconds(ts) {
   throw new Error(`Timestamp must be MM:SS.mmm or HH:MM:SS.mmm, got: ${ts}`);
 }
 async function logTurn(tool, prompt, thoughts, usage, result) {
-  try {
-    await mkdir2(LOGS_DIR, { recursive: true });
-    const ts = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-    const path10 = resolve5(LOGS_DIR, `${ts}-${tool}.json`);
-    await writeFile4(
-      path10,
-      JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2)
-    );
-  } catch {
-  }
+  await mkdir3(LOGS_DIR, { recursive: true });
+  const ts = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
+  const path10 = resolve6(LOGS_DIR, `${ts}-${tool}-${randomUUID3()}.json`);
+  await writeFile5(
+    path10,
+    JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2)
+  );
+  return path10;
 }
 var actionMomentsSchema = {
   type: "object",
@@ -83949,7 +84016,7 @@ async function mapLimit(items, limit, fn) {
   );
   return out;
 }
-async function refineAnchor(video, plannedAnchorS, description, mediaDurationS) {
+async function refineAnchor(video, plannedAnchorS, description, mediaDurationS, journalPath = journalPathFor(`refinement-${randomUUID3()}`)) {
   const windowStartS = Math.max(0, plannedAnchorS - REFINE_WINDOW_S);
   const windowEndS = Math.min(mediaDurationS, plannedAnchorS + REFINE_WINDOW_S);
   const windowLenS = windowEndS - windowStartS;
@@ -83967,7 +84034,7 @@ async function refineAnchor(video, plannedAnchorS, description, mediaDurationS) 
   };
   let lastError = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const response = await client().models.generateContent({
+    const response = await journalInference(journalPath, "generateContent", `anchor-refinement:${description}:attempt-${attempt}`, {
       model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
       contents: [
         {
@@ -83996,20 +84063,20 @@ Return offsetS: seconds from the start of THIS EXCERPT, in [0, ${windowLenS.toFi
         responseJsonSchema: schema,
         thinkingConfig: { thinkingLevel: "minimal" }
       }
-    });
-    const parsed = JSON.parse(response.text ?? "");
+    }, (request) => client().models.generateContent(request));
+    const parsed = parseEvidenceJson(response.text ?? "", journalPath);
     const offsetS = parsed.offsetS;
     if (typeof offsetS === "number" && offsetS >= -1e-3 && offsetS <= windowLenS + 1e-3) {
       return windowStartS + offsetS;
     }
     lastError = new Error(
-      `Anchor refinement returned offsetS=${offsetS} outside the excerpt [0, ${windowLenS.toFixed(3)}] for "${description}" (attempt ${attempt}/2)`
+      `Anchor refinement returned offsetS=${offsetS} outside the excerpt [0, ${windowLenS.toFixed(3)}] for "${description}" (attempt ${attempt}/2). Gemini journal: ${journalPath}`
     );
     console.error(`cadence: ${lastError.message}${attempt === 1 ? "; retrying this refinement" : ""}`);
   }
   throw lastError;
 }
-async function findActionMoments(focusPrompt) {
+async function findActionMomentsInternal(focusPrompt) {
   getActiveSession();
   const focusSection = focusPrompt ? `
 
@@ -84030,7 +84097,7 @@ Spread moments across the video. Return them sorted by intensity (highest first)
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: actionMomentsSchema
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
   const moments = parsed.moments.map((m2) => ({
     startS: mmssToSeconds(m2.start),
     endS: mmssToSeconds(m2.end),
@@ -84045,7 +84112,7 @@ Spread moments across the video. Return them sorted by intensity (highest first)
     usage
   };
 }
-async function pickEnergySegment(targetDurationS, focusPrompt) {
+async function pickEnergySegmentInternal(targetDurationS, focusPrompt) {
   const session = getActiveSession();
   const analysis = requireBeats(session.project.audioPath);
   const beatIntervalS = 60 / analysis.bpm;
@@ -84066,7 +84133,7 @@ Your bounds are snapped to the detected beat grid server-side \u2014 give the mu
     responseJsonSchema: segmentPickSchema,
     thinkingLevel: "low"
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
   const segment = {
     segmentStartS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentStart)),
     segmentEndS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentEnd)),
@@ -84081,7 +84148,7 @@ Your bounds are snapped to the detected beat grid server-side \u2014 give the mu
   await logTurn("pick-energy-segment", message, thoughts, usage, segment);
   return { ...segment, usage };
 }
-async function planEdit(stylePrompt) {
+async function planEditInternal(stylePrompt) {
   const session = getActiveSession();
   const moments = session.artifacts.moments;
   const segment = session.artifacts.segment;
@@ -84142,7 +84209,7 @@ Constraints:
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: editPlanSchema
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
   if (knownSourceDuration(session.project.videoPath) === void 0) {
     const meta3 = await getMetadata(session.project.videoPath);
     registerSourceDuration(session.project.videoPath, meta3.durationS);
@@ -84154,7 +84221,8 @@ Constraints:
       session.files.video,
       plannedAnchorS,
       c3.description,
-      mediaDurationS
+      mediaDurationS,
+      session.journalPath
     );
     return { plannedAnchorS, refinedAnchorS, shiftS: refinedAnchorS - plannedAnchorS };
   });
@@ -84185,57 +84253,87 @@ Constraints:
     meanAbsShiftS: absShifts.length ? absShifts.reduce((a2, b) => a2 + b, 0) / absShifts.length : 0,
     maxAbsShiftS: absShifts.length ? Math.max(...absShifts) : 0
   };
-  const origin = `reason-plan-edit:${(/* @__PURE__ */ new Date()).toISOString()}`;
-  const planThoughts = thoughts.join("\n\n---\n\n");
-  const applyResult = applyPlan(planClips, {
-    origin,
-    planThoughts,
+  const applied = {
+    videoPath: session.project.videoPath,
+    audioPath: session.project.audioPath,
     segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
-    resetFirst: true
-  });
-  setAudio(
-    session.project.audioPath,
-    segment.segmentStartS,
-    segment.segmentEndS - segment.segmentStartS
-  );
-  await logTurn("plan-edit", message, thoughts, usage, {
+    clips: planClips
+  };
+  const planPath = await saveProposal(session.id, applied);
+  const summaryLogPath = await logTurn("plan-edit", message, thoughts, usage, {
     rawClips: parsed.clips,
     anchorRefinements: refinements,
-    appliedClips: planClips.length,
-    issues: applyResult,
-    // Self-contained replayable plan: timeline-load-plan can restore this
-    // timeline (clips, anchors, audio) from the log in a single call.
-    applied: {
-      videoPath: session.project.videoPath,
-      audioPath: session.project.audioPath,
-      segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
-      clips: planClips
-    }
+    planPath,
+    journalPath: session.journalPath
   });
   return {
     clipCount: planClips.length,
-    issueCount: applyResult.issueCount,
-    errorCount: applyResult.errorCount,
-    warningCount: applyResult.warningCount,
-    clipIds: applyResult.clipIds,
-    segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
+    planPath,
+    summaryLogPath,
+    journalPath: session.journalPath,
+    segmentBounds: applied.segmentBounds,
     totalGeminiTokens: usage.totalTokens,
     anchorRefinement
   };
 }
+var nonnegative = external_exports.number().finite().nonnegative();
+var appliedPlanSchema = external_exports.object({
+  videoPath: external_exports.string().min(1).optional(),
+  audioPath: external_exports.string().min(1),
+  segmentBounds: external_exports.object({ startS: nonnegative, endS: nonnegative }).refine((b) => b.endS > b.startS, "segment endS must exceed startS"),
+  clips: external_exports.array(external_exports.object({
+    sourcePath: external_exports.string().min(1),
+    sourceStartS: nonnegative,
+    sourceEndS: nonnegative,
+    positionS: nonnegative,
+    description: external_exports.string(),
+    reasoning: external_exports.string().optional(),
+    intensity: external_exports.number().finite().min(0).max(10).optional(),
+    anchor: external_exports.object({
+      sourceTimestampS: nonnegative,
+      beatS: nonnegative,
+      buildupS: nonnegative,
+      resolutionS: nonnegative
+    }).optional()
+  }).refine((c3) => c3.sourceEndS > c3.sourceStartS, "sourceEndS must exceed sourceStartS")).min(1)
+});
 async function loadPlanFromLog(logPath) {
   const parsed = JSON.parse(await readFile2(logPath, "utf8"));
-  const applied = parsed?.result?.applied ?? parsed?.applied ?? (parsed?.clips && parsed?.audioPath && parsed?.segmentBounds ? parsed : void 0);
-  if (!applied) {
+  const candidate = parsed?.result?.applied ?? parsed?.applied ?? (parsed?.clips && parsed?.audioPath && parsed?.segmentBounds ? parsed : void 0);
+  if (!candidate) {
     throw new Error(
       `${logPath} contains no applied plan. Expected result.applied (plan-edit logs from cadence >= 0.3.9) or a bare {clips, audioPath, segmentBounds} JSON.`
     );
   }
+  const validated = appliedPlanSchema.safeParse(candidate);
+  if (!validated.success) {
+    throw new Error(`Invalid plan ${logPath}: ${validated.error.message}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
+  }
+  const applied = validated.data;
   for (const path10 of new Set(applied.clips.map((c3) => c3.sourcePath))) {
     if (knownSourceDuration(path10) === void 0) {
       const meta3 = await getMetadata(path10);
       registerSourceDuration(path10, meta3.durationS);
     }
+  }
+  const issues = validateState({
+    clips: applied.clips.map((c3, i3) => ({
+      id: `clips[${i3}]`,
+      source: { path: c3.sourcePath, startS: c3.sourceStartS, endS: c3.sourceEndS },
+      positionS: c3.positionS,
+      durationS: c3.sourceEndS - c3.sourceStartS,
+      anchor: c3.anchor,
+      meta: { description: c3.description, origin: logPath }
+    })).sort((a2, b) => a2.positionS - b.positionS),
+    audio: null,
+    issues: [],
+    planThoughts: null,
+    segmentBounds: applied.segmentBounds,
+    version: 0
+  });
+  const errors = issues.filter((i3) => i3.severity === "error");
+  if (errors.length) {
+    throw new Error(`Invalid plan ${logPath}: ${errors.map((i3) => i3.message).join("; ")}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
   }
   const result = applyPlan(applied.clips, {
     origin: `timeline-load-plan:${logPath}`,
@@ -84248,6 +84346,23 @@ async function loadPlanFromLog(logPath) {
     applied.segmentBounds.endS - applied.segmentBounds.startS
   );
   return { ...result, segmentBounds: applied.segmentBounds };
+}
+async function withSessionEvidence(run2) {
+  const path10 = getActiveSession().journalPath;
+  try {
+    return await run2();
+  } catch (error51) {
+    throw evidenceError(error51, path10);
+  }
+}
+function findActionMoments(focusPrompt) {
+  return withSessionEvidence(() => findActionMomentsInternal(focusPrompt));
+}
+function pickEnergySegment(targetDurationS, focusPrompt) {
+  return withSessionEvidence(() => pickEnergySegmentInternal(targetDurationS, focusPrompt));
+}
+function planEdit(stylePrompt) {
+  return withSessionEvidence(() => planEditInternal(stylePrompt));
 }
 
 // src/render/ffmpeg.ts
@@ -84342,11 +84457,11 @@ var err = (message) => ({
   isError: true
 });
 function loadInstructions() {
-  const here = dirname6(fileURLToPath7(import.meta.url));
+  const here = dirname7(fileURLToPath8(import.meta.url));
   const candidates = [
-    resolve6(here, "../skills/make-montage/SKILL.md"),
+    resolve7(here, "../skills/make-montage/SKILL.md"),
     // dev: server/index.ts
-    resolve6(here, "../../skills/make-montage/SKILL.md")
+    resolve7(here, "../../skills/make-montage/SKILL.md")
     // bundled: server/dist/index.js
   ];
   const path10 = candidates.find(existsSync3);
@@ -84383,7 +84498,7 @@ server.registerResource(
 server.registerTool(
   "session-begin",
   {
-    description: "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first.",
+    description: "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
     inputSchema: {
       videoPath: external_exports.string().describe("Absolute path to the video source"),
       audioPath: external_exports.string().describe("Absolute path to the audio source"),
@@ -84400,6 +84515,7 @@ server.registerTool(
     const s2 = await beginSession({ videoPath, audioPath, userIntent, videoResolution });
     return json3({
       sessionId: s2.id,
+      journalPath: s2.journalPath,
       videoFile: s2.files.video.name,
       audioFile: s2.files.audio.name
     });
@@ -84408,7 +84524,7 @@ server.registerTool(
 server.registerTool(
   "session-status",
   {
-    description: "Return the active session's status, including stored artifacts (moments, segment) and turn count.",
+    description: "Return the active session's status, including journalPath for raw Gemini evidence, stored artifacts (moments, segment) and turn count.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: false }
   },
@@ -84426,7 +84542,7 @@ server.registerTool(
 server.registerTool(
   "session-send-message",
   {
-    description: "Send a free-form message to the session's Gemini chat. Use this for ad-hoc questions that don't fit the structured reason-* tools \u2014 e.g. 'which of these two conflicting clips matters more?' or 'describe what's happening in the video around 00:45'. Accepts an optional JSON schema to get a structured response. Otherwise returns plain text. The message joins the session's conversation history, so later reason-* calls will see it.",
+    description: "Send a free-form message to the session's Gemini chat. Use this for ad-hoc questions that don't fit the structured reason-* tools \u2014 e.g. 'which of these two conflicting clips matters more?' or 'describe what's happening in the video around 00:45'. Accepts an optional JSON schema to get a structured response. Otherwise returns plain text plus journalPath for raw evidence. The message joins the session's conversation history, so later reason-* calls will see it.",
     inputSchema: {
       message: external_exports.string().describe("The message to send to Gemini within the active session"),
       responseJsonSchema: external_exports.union([external_exports.record(external_exports.string(), external_exports.unknown()), external_exports.string()]).optional().describe(
@@ -84449,6 +84565,7 @@ server.registerTool(
     const result = await sendTurn(message, { responseJsonSchema: schema });
     return json3({
       text: result.text,
+      journalPath: result.journalPath,
       thoughtCount: result.thoughts.length,
       usage: result.usage
     });
@@ -84579,7 +84696,7 @@ server.registerTool(
 server.registerTool(
   "reason-plan-edit",
   {
-    description: "Ask Gemini to plan the montage and APPLY the plan to the timeline. Uses the session's stored moments and picked segment (call reason-find-action-moments and reason-pick-energy-segment first). Before applying, each clip's anchor is automatically re-examined at 24 fps in a short excerpt around the planned frame (two-pass perception), pinning cuts to true impact frames despite discovery's 1 fps sampling. Clears any prior timeline state. Returns a summary including anchorRefinement shift stats \u2014 for clip-level detail, inspect via timeline-inspect-clip or the timeline resource. If issues exist, resolve them before render-final.",
+    description: "Ask Gemini to propose a montage using stored moments and segment. Refines anchors at 24 fps and saves a standalone seconds-based JSON proposal without changing the timeline. Returns planPath, journalPath (complete append-only Gemini requests/responses/errors), summaryLogPath, clip count and refinement stats. Read the evidence and proposal, edit planPath as needed, then explicitly call timeline-load-plan before render-final.",
     inputSchema: {
       stylePrompt: external_exports.string().optional().describe(
         "Arrangement direction \u2014 how clips should be cut and paced (e.g. 'fast anime cross-cutting, rarely hold a shot', 'slow cinematic holds with cuts on downbeats'). Applied after intent filtering."
@@ -84692,9 +84809,9 @@ server.registerTool(
 server.registerTool(
   "timeline-load-plan",
   {
-    description: "Restore a full timeline (clips, anchors, audio track, segment bounds) from a plan-edit log file in one call \u2014 no re-planning, no Gemini calls. Accepts a plan-edit log (written to <cache>/logs/ by every reason-plan-edit since 0.3.9) or any JSON file with {clips, audioPath, segmentBounds} in the same shape. Replaces the current timeline.",
+    description: "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Validates finite seconds-based fields and timeline geometry before replacing clips and audio. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
     inputSchema: {
-      logPath: external_exports.string().describe("Absolute path to a plan-edit log JSON or bare applied-plan JSON")
+      logPath: external_exports.string().describe("Absolute path to an edited proposal JSON or legacy plan-edit log")
     },
     annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false }
   },
@@ -84718,7 +84835,7 @@ server.registerTool(
 server.registerTool(
   "timeline-add-clip",
   {
-    description: "Add a video clip to the timeline at a specific output-timeline position. Use this for manual composition; in the session flow, reason-plan-edit applies clips for you.",
+    description: "Add a video clip to the timeline at a specific output-timeline position. Use this for manual composition; in the session flow, load the inspected proposal using timeline-load-plan.",
     inputSchema: {
       sourceUri: external_exports.string(),
       videoStartS: external_exports.number().min(0),
@@ -84761,7 +84878,7 @@ server.registerTool(
   async ({ outputPath }) => {
     const state2 = get();
     if (state2.clips.length === 0) return err("Timeline has no clips. Apply a plan or add clips first.");
-    if (!state2.audio) return err("Timeline has no audio track. Call reason-plan-edit or timeline-set-audio first.");
+    if (!state2.audio) return err("Timeline has no audio track. Call timeline-load-plan or timeline-set-audio first.");
     if (hasErrors()) {
       const errors = state2.issues.filter((i3) => i3.severity === "error");
       return err(

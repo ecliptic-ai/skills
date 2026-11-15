@@ -307,8 +307,12 @@ export function hasErrors(): boolean {
 // --- Validation ---
 
 function revalidate(): void {
+  state.issues = validateState(state);
+}
+
+export function validateState(candidate: TimelineState): Issue[] {
   const issues: Issue[] = [];
-  const clips = state.clips; // already sorted by positionS
+  const clips = candidate.clips; // already sorted by positionS
 
   for (const c of clips) {
     if (c.source.startS < 0) {
@@ -398,8 +402,8 @@ function revalidate(): void {
   }
 
   // Segment-bounds checks
-  if (state.segmentBounds && clips.length > 0) {
-    const expectedDuration = state.segmentBounds.endS - state.segmentBounds.startS;
+  if (candidate.segmentBounds && clips.length > 0) {
+    const expectedDuration = candidate.segmentBounds.endS - candidate.segmentBounds.startS;
     const first = clips[0];
     const last = clips[clips.length - 1];
     const lastEnd = last.positionS + last.durationS;
@@ -423,5 +427,5 @@ function revalidate(): void {
     }
   }
 
-  state.issues = issues;
+  return issues;
 }

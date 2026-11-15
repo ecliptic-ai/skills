@@ -7,17 +7,19 @@
  * response. findActionMoments / pickEnergySegment store their outputs in the
  * session's artifacts so downstream calls (planEdit) can retrieve them.
  *
- * planEdit additionally applies the resulting clips to the shared timeline
- * (see ../timeline.ts) and returns only a summary. The old model of returning
- * N clips for Claude to manually re-issue timeline-add-clip calls is gone.
+ * planEdit saves a standalone editable proposal. The agent inspects/edits it
+ * and explicitly imports it with timeline-load-plan before rendering.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { evidenceError, journalInference, journalPathFor, parseEvidenceJson, saveProposal } from "../artifacts.js";
 import { client, type GeminiFile } from "../files.js";
 import { getActiveSession, sendTurn, storeMoments, storeSegment, type ActionMoment, type SegmentPick, type TurnUsage } from "../session.js";
-import { applyPlan, knownSourceDuration, registerSourceDuration, setAudio, type PlanClipInput } from "../timeline.js";
+import { applyPlan, validateState, knownSourceDuration, registerSourceDuration, setAudio, type PlanClipInput } from "../timeline.js";
 import { getBeatAnalysis, nearestBeat, type BeatAnalysis } from "./audio.js";
 import { getMetadata } from "./video.js";
 
@@ -60,18 +62,15 @@ function mmssToSeconds(ts: string): number {
 
 // --- Per-call logging (disk) ---
 
-async function logTurn(tool: string, prompt: string, thoughts: string[], usage: TurnUsage, result: unknown): Promise<void> {
-  try {
-    await mkdir(LOGS_DIR, { recursive: true });
-    const ts = new Date().toISOString().replace(/[:.]/g, "-");
-    const path = resolve(LOGS_DIR, `${ts}-${tool}.json`);
-    await writeFile(
-      path,
-      JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2),
-    );
-  } catch {
-    // swallow — logging is best-effort
-  }
+async function logTurn(tool: string, prompt: string, thoughts: string[], usage: TurnUsage, result: unknown): Promise<string> {
+  await mkdir(LOGS_DIR, { recursive: true });
+  const ts = new Date().toISOString().replace(/[:.]/g, "-");
+  const path = resolve(LOGS_DIR, `${ts}-${tool}-${randomUUID()}.json`);
+  await writeFile(
+    path,
+    JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2),
+  );
+  return path;
 }
 
 // --- Schemas (Gemini-facing; timestamps as MM:SS.mmm strings) ---
@@ -187,6 +186,7 @@ export async function refineAnchor(
   plannedAnchorS: number,
   description: string,
   mediaDurationS: number,
+  journalPath = journalPathFor(`refinement-${randomUUID()}`),
 ): Promise<number> {
   const windowStartS = Math.max(0, plannedAnchorS - REFINE_WINDOW_S);
   const windowEndS = Math.min(mediaDurationS, plannedAnchorS + REFINE_WINDOW_S);
@@ -213,7 +213,7 @@ export async function refineAnchor(
   // are unaffected either way.
   let lastError: Error | null = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const response = await client().models.generateContent({
+    const response = await journalInference(journalPath, "generateContent", `anchor-refinement:${description}:attempt-${attempt}`, {
       model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
       contents: [
         {
@@ -242,15 +242,15 @@ Return offsetS: seconds from the start of THIS EXCERPT, in [0, ${windowLenS.toFi
         responseJsonSchema: schema,
         thinkingConfig: { thinkingLevel: "minimal" },
       } as any,
-    });
+    }, (request) => client().models.generateContent(request));
 
-    const parsed = JSON.parse(response.text ?? "");
+    const parsed = parseEvidenceJson(response.text ?? "", journalPath);
     const offsetS = parsed.offsetS;
     if (typeof offsetS === "number" && offsetS >= -0.001 && offsetS <= windowLenS + 0.001) {
       return windowStartS + offsetS;
     }
     lastError = new Error(
-      `Anchor refinement returned offsetS=${offsetS} outside the excerpt [0, ${windowLenS.toFixed(3)}] for "${description}" (attempt ${attempt}/2)`,
+      `Anchor refinement returned offsetS=${offsetS} outside the excerpt [0, ${windowLenS.toFixed(3)}] for "${description}" (attempt ${attempt}/2). Gemini journal: ${journalPath}`,
     );
     console.error(`cadence: ${lastError.message}${attempt === 1 ? "; retrying this refinement" : ""}`);
   }
@@ -259,7 +259,7 @@ Return offsetS: seconds from the start of THIS EXCERPT, in [0, ${windowLenS.toFi
 
 // --- Sensor implementations ---
 
-export async function findActionMoments(
+async function findActionMomentsInternal(
   focusPrompt?: string,
 ): Promise<{ momentCount: number; highestIntensity: number; usage: TurnUsage }> {
   getActiveSession(); // guard: throw early if no session is active
@@ -283,7 +283,7 @@ Spread moments across the video. Return them sorted by intensity (highest first)
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: actionMomentsSchema,
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
   const moments: ActionMoment[] = parsed.moments.map((m: any) => ({
     startS: mmssToSeconds(m.start),
     endS: mmssToSeconds(m.end),
@@ -301,7 +301,7 @@ Spread moments across the video. Return them sorted by intensity (highest first)
   };
 }
 
-export async function pickEnergySegment(
+async function pickEnergySegmentInternal(
   targetDurationS: number,
   focusPrompt?: string,
 ): Promise<{ segmentStartS: number; segmentEndS: number; reasoning: string; usage: TurnUsage }> {
@@ -326,7 +326,7 @@ Your bounds are snapped to the detected beat grid server-side — give the music
     responseJsonSchema: segmentPickSchema,
     thinkingLevel: "low",
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
   const segment: SegmentPick = {
     segmentStartS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentStart)),
     segmentEndS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentEnd)),
@@ -346,16 +346,15 @@ Your bounds are snapped to the detected beat grid server-side — give the music
 
 export type PlanEditSummary = {
   clipCount: number;
-  issueCount: number;
-  errorCount: number;
-  warningCount: number;
-  clipIds: string[];
+  planPath: string;
+  summaryLogPath: string;
+  journalPath: string;
   segmentBounds: { startS: number; endS: number };
   totalGeminiTokens: number;
   anchorRefinement: { refined: number; meanAbsShiftS: number; maxAbsShiftS: number };
 };
 
-export async function planEdit(stylePrompt?: string): Promise<PlanEditSummary> {
+async function planEditInternal(stylePrompt?: string): Promise<PlanEditSummary> {
   const session = getActiveSession();
   const moments = session.artifacts.moments;
   const segment = session.artifacts.segment;
@@ -421,7 +420,7 @@ Constraints:
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: editPlanSchema,
   });
-  const parsed = JSON.parse(text);
+  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
 
   // Register the real media duration first: refinement clamps its excerpt
   // windows to it, and validation catches clips planned past end-of-file.
@@ -442,6 +441,7 @@ Constraints:
       plannedAnchorS,
       c.description,
       mediaDurationS,
+      session.journalPath,
     );
     return { plannedAnchorS, refinedAnchorS, shiftS: refinedAnchorS - plannedAnchorS };
   });
@@ -477,47 +477,21 @@ Constraints:
     maxAbsShiftS: absShifts.length ? Math.max(...absShifts) : 0,
   };
 
-  const origin = `reason-plan-edit:${new Date().toISOString()}`;
-  const planThoughts = thoughts.join("\n\n---\n\n");
-  const applyResult = applyPlan(planClips, {
-    origin,
-    planThoughts,
+  const applied: AppliedPlan = {
+    videoPath: session.project.videoPath,
+    audioPath: session.project.audioPath,
     segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
-    resetFirst: true,
+    clips: planClips,
+  };
+  const planPath = await saveProposal(session.id, applied);
+  const summaryLogPath = await logTurn("plan-edit", message, thoughts, usage, {
+    rawClips: parsed.clips, anchorRefinements: refinements, planPath,
+    journalPath: session.journalPath,
   });
-
-  // applyPlan's resetFirst wipes the audio track too. Restore it here so the
-  // caller never needs to call timeline-set-audio manually after plan-edit.
-  setAudio(
-    session.project.audioPath,
-    segment.segmentStartS,
-    segment.segmentEndS - segment.segmentStartS,
-  );
-
-  await logTurn("plan-edit", message, thoughts, usage, {
-    rawClips: parsed.clips,
-    anchorRefinements: refinements,
-    appliedClips: planClips.length,
-    issues: applyResult,
-    // Self-contained replayable plan: timeline-load-plan can restore this
-    // timeline (clips, anchors, audio) from the log in a single call.
-    applied: {
-      videoPath: session.project.videoPath,
-      audioPath: session.project.audioPath,
-      segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
-      clips: planClips,
-    },
-  });
-
   return {
-    clipCount: planClips.length,
-    issueCount: applyResult.issueCount,
-    errorCount: applyResult.errorCount,
-    warningCount: applyResult.warningCount,
-    clipIds: applyResult.clipIds,
-    segmentBounds: { startS: segment.segmentStartS, endS: segment.segmentEndS },
-    totalGeminiTokens: usage.totalTokens,
-    anchorRefinement,
+    clipCount: planClips.length, planPath, summaryLogPath, journalPath: session.journalPath,
+    segmentBounds: applied.segmentBounds,
+    totalGeminiTokens: usage.totalTokens, anchorRefinement,
   };
 }
 
@@ -530,6 +504,20 @@ export type AppliedPlan = {
   clips: PlanClipInput[];
 };
 
+const nonnegative = z.number().finite().nonnegative();
+const appliedPlanSchema = z.object({
+  videoPath: z.string().min(1).optional(), audioPath: z.string().min(1),
+  segmentBounds: z.object({ startS: nonnegative, endS: nonnegative })
+    .refine((b) => b.endS > b.startS, "segment endS must exceed startS"),
+  clips: z.array(z.object({
+    sourcePath: z.string().min(1), sourceStartS: nonnegative, sourceEndS: nonnegative,
+    positionS: nonnegative, description: z.string(), reasoning: z.string().optional(),
+    intensity: z.number().finite().min(0).max(10).optional(),
+    anchor: z.object({ sourceTimestampS: nonnegative, beatS: nonnegative,
+      buildupS: nonnegative, resolutionS: nonnegative }).optional(),
+  }).refine((c) => c.sourceEndS > c.sourceStartS, "sourceEndS must exceed sourceStartS")).min(1),
+});
+
 /**
  * Restore a timeline from a plan-edit log (cadence >= 0.3.9 logs carry
  * `result.applied`) or from a bare applied-plan JSON file with the same shape.
@@ -537,16 +525,21 @@ export type AppliedPlan = {
  */
 export async function loadPlanFromLog(logPath: string) {
   const parsed = JSON.parse(await readFile(logPath, "utf8"));
-  const applied: AppliedPlan | undefined =
+  const candidate =
     parsed?.result?.applied ??
     parsed?.applied ??
     (parsed?.clips && parsed?.audioPath && parsed?.segmentBounds ? parsed : undefined);
-  if (!applied) {
+  if (!candidate) {
     throw new Error(
       `${logPath} contains no applied plan. Expected result.applied (plan-edit logs from cadence >= 0.3.9) or a bare {clips, audioPath, segmentBounds} JSON.`,
     );
   }
 
+  const validated = appliedPlanSchema.safeParse(candidate);
+  if (!validated.success) {
+    throw new Error(`Invalid plan ${logPath}: ${validated.error.message}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
+  }
+  const applied = validated.data;
   for (const path of new Set(applied.clips.map((c) => c.sourcePath))) {
     if (knownSourceDuration(path) === undefined) {
       const meta = await getMetadata(path);
@@ -554,6 +547,18 @@ export async function loadPlanFromLog(logPath: string) {
     }
   }
 
+  const issues = validateState({
+    clips: applied.clips.map((c, i) => ({
+      id: `clips[${i}]`, source: { path: c.sourcePath, startS: c.sourceStartS, endS: c.sourceEndS },
+      positionS: c.positionS, durationS: c.sourceEndS - c.sourceStartS, anchor: c.anchor,
+      meta: { description: c.description, origin: logPath },
+    })).sort((a, b) => a.positionS - b.positionS),
+    audio: null, issues: [], planThoughts: null, segmentBounds: applied.segmentBounds, version: 0,
+  });
+  const errors = issues.filter((i) => i.severity === "error");
+  if (errors.length) {
+    throw new Error(`Invalid plan ${logPath}: ${errors.map((i) => i.message).join("; ")}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
+  }
   const result = applyPlan(applied.clips, {
     origin: `timeline-load-plan:${logPath}`,
     segmentBounds: applied.segmentBounds,
@@ -570,3 +575,19 @@ export async function loadPlanFromLog(logPath: string) {
 // --- Re-exports for the gemini-* management tools ---
 export { listUploadedFiles, deleteUploadedFile, purgeOrphans } from "../files.js";
 export type { UploadedFile } from "../files.js";
+
+// Response parsing and conversion are an external-data boundary. Keep the
+// original journal intact and include its path for every rejected response.
+async function withSessionEvidence<T>(run: () => Promise<T>): Promise<T> {
+  const path = getActiveSession().journalPath;
+  try { return await run(); } catch (error) { throw evidenceError(error, path); }
+}
+export function findActionMoments(focusPrompt?: string) {
+  return withSessionEvidence(() => findActionMomentsInternal(focusPrompt));
+}
+export function pickEnergySegment(targetDurationS: number, focusPrompt?: string) {
+  return withSessionEvidence(() => pickEnergySegmentInternal(targetDurationS, focusPrompt));
+}
+export function planEdit(stylePrompt?: string) {
+  return withSessionEvidence(() => planEditInternal(stylePrompt));
+}

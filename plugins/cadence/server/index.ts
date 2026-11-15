@@ -86,7 +86,7 @@ server.registerTool(
   "session-begin",
   {
     description:
-      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first.",
+      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
     inputSchema: {
       videoPath: z.string().describe("Absolute path to the video source"),
       audioPath: z.string().describe("Absolute path to the audio source"),
@@ -108,6 +108,7 @@ server.registerTool(
     const s = await session.beginSession({ videoPath, audioPath, userIntent, videoResolution });
     return json({
       sessionId: s.id,
+      journalPath: s.journalPath,
       videoFile: s.files.video.name,
       audioFile: s.files.audio.name,
     });
@@ -117,7 +118,7 @@ server.registerTool(
 server.registerTool(
   "session-status",
   {
-    description: "Return the active session's status, including stored artifacts (moments, segment) and turn count.",
+    description: "Return the active session's status, including journalPath for raw Gemini evidence, stored artifacts (moments, segment) and turn count.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -138,7 +139,7 @@ server.registerTool(
   "session-send-message",
   {
     description:
-      "Send a free-form message to the session's Gemini chat. Use this for ad-hoc questions that don't fit the structured reason-* tools — e.g. 'which of these two conflicting clips matters more?' or 'describe what's happening in the video around 00:45'. Accepts an optional JSON schema to get a structured response. Otherwise returns plain text. The message joins the session's conversation history, so later reason-* calls will see it.",
+      "Send a free-form message to the session's Gemini chat. Use this for ad-hoc questions that don't fit the structured reason-* tools — e.g. 'which of these two conflicting clips matters more?' or 'describe what's happening in the video around 00:45'. Accepts an optional JSON schema to get a structured response. Otherwise returns plain text plus journalPath for raw evidence. The message joins the session's conversation history, so later reason-* calls will see it.",
     inputSchema: {
       message: z.string().describe("The message to send to Gemini within the active session"),
       responseJsonSchema: z
@@ -167,6 +168,7 @@ server.registerTool(
     const result = await session.sendTurn(message, { responseJsonSchema: schema });
     return json({
       text: result.text,
+      journalPath: result.journalPath,
       thoughtCount: result.thoughts.length,
       usage: result.usage,
     });
@@ -329,7 +331,7 @@ server.registerTool(
   "reason-plan-edit",
   {
     description:
-      "Ask Gemini to plan the montage and APPLY the plan to the timeline. Uses the session's stored moments and picked segment (call reason-find-action-moments and reason-pick-energy-segment first). Before applying, each clip's anchor is automatically re-examined at 24 fps in a short excerpt around the planned frame (two-pass perception), pinning cuts to true impact frames despite discovery's 1 fps sampling. Clears any prior timeline state. Returns a summary including anchorRefinement shift stats — for clip-level detail, inspect via timeline-inspect-clip or the timeline resource. If issues exist, resolve them before render-final.",
+      "Ask Gemini to propose a montage using stored moments and segment. Refines anchors at 24 fps and saves a standalone seconds-based JSON proposal without changing the timeline. Returns planPath, journalPath (complete append-only Gemini requests/responses/errors), summaryLogPath, clip count and refinement stats. Read the evidence and proposal, edit planPath as needed, then explicitly call timeline-load-plan before render-final.",
     inputSchema: {
       stylePrompt: z
         .string()
@@ -458,9 +460,9 @@ server.registerTool(
   "timeline-load-plan",
   {
     description:
-      "Restore a full timeline (clips, anchors, audio track, segment bounds) from a plan-edit log file in one call — no re-planning, no Gemini calls. Accepts a plan-edit log (written to <cache>/logs/ by every reason-plan-edit since 0.3.9) or any JSON file with {clips, audioPath, segmentBounds} in the same shape. Replaces the current timeline.",
+      "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Validates finite seconds-based fields and timeline geometry before replacing clips and audio. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
     inputSchema: {
-      logPath: z.string().describe("Absolute path to a plan-edit log JSON or bare applied-plan JSON"),
+      logPath: z.string().describe("Absolute path to an edited proposal JSON or legacy plan-edit log"),
     },
     annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false },
   },
@@ -489,7 +491,7 @@ server.registerTool(
   "timeline-add-clip",
   {
     description:
-      "Add a video clip to the timeline at a specific output-timeline position. Use this for manual composition; in the session flow, reason-plan-edit applies clips for you.",
+      "Add a video clip to the timeline at a specific output-timeline position. Use this for manual composition; in the session flow, load the inspected proposal using timeline-load-plan.",
     inputSchema: {
       sourceUri: z.string(),
       videoStartS: z.number().min(0),
@@ -537,7 +539,7 @@ server.registerTool(
   async ({ outputPath }) => {
     const state = timeline.get();
     if (state.clips.length === 0) return err("Timeline has no clips. Apply a plan or add clips first.");
-    if (!state.audio) return err("Timeline has no audio track. Call reason-plan-edit or timeline-set-audio first.");
+    if (!state.audio) return err("Timeline has no audio track. Call timeline-load-plan or timeline-set-audio first.");
     if (timeline.hasErrors()) {
       const errors = state.issues.filter((i) => i.severity === "error");
       return err(

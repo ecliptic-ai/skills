@@ -13,6 +13,8 @@
  * One active session at a time, module-level. Turns are serialized via a
  * promise chain so concurrent sendTurn calls don't race on the chain head.
  */
+import { randomUUID } from "node:crypto";
+import { journalInference, journalPathFor } from "./artifacts.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -61,6 +63,7 @@ export type SessionFiles = {
 
 export type EditSession = {
   id: string;
+  journalPath: string;
   project: SessionProject;
   files: SessionFiles;
   lastInteractionId: string | null;
@@ -84,14 +87,15 @@ export async function beginSession(project: SessionProject): Promise<EditSession
     uploadAndWait(project.audioPath, audioMime),
   ]);
 
-  const id = `session-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  const id = `session-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`;
 
   // Warm-up turn: sends the media files once, immediately, so the large stable
   // prefix enters Gemini's implicit cache BEFORE the first expensive reason-*
   // call (implicit caching rewards similar prefixes sent close together; there
   // is no explicit cache on the Interactions API). Minimal thinking + tiny
   // output cap keep it nearly free. Every later turn chains on this id.
-  const warm = await client().interactions.create({
+  const journalPath = journalPathFor(id);
+  const warm = await journalInference(journalPath, "interactions.create", "warmup", {
     model: GEMINI_MODEL,
     input: [
       {
@@ -105,13 +109,14 @@ export async function beginSession(project: SessionProject): Promise<EditSession
     ],
     system_instruction: buildSystemInstruction(project),
     generation_config: { thinking_level: "minimal", max_output_tokens: 16 },
-  });
+  }, (request) => client().interactions.create(request));
   if (!warm.id) {
-    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain.");
+    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain. Gemini journal: " + journalPath);
   }
 
   active = {
     id,
+    journalPath,
     project,
     files: { video, audio },
     lastInteractionId: warm.id,
@@ -157,6 +162,7 @@ export function sessionStatus() {
   return {
     active: true as const,
     id: active.id,
+    journalPath: active.journalPath,
     project: active.project,
     turnCount: active.turnCount,
     artifacts: {
@@ -181,6 +187,7 @@ export type TurnUsage = {
 
 export type TurnResult = {
   text: string;
+  journalPath: string;
   thoughts: string[];
   usage: TurnUsage;
 };
@@ -206,7 +213,7 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
     // turn here chains on the stored interaction and sends only the new
     // message. system_instruction and generation_config are interaction-scoped
     // and must be re-specified per turn.
-    const interaction = await ai.interactions.create({
+    const interaction = await journalInference(session.journalPath, "interactions.create", "turn", {
       model: GEMINI_MODEL,
       input: message,
       system_instruction: buildSystemInstruction(session.project),
@@ -224,10 +231,10 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
             },
           }
         : {}),
-    });
+    }, (request) => ai.interactions.create(request));
 
     if (!interaction.id) {
-      throw new Error("Interactions API returned no interaction id; cannot continue the session chain.");
+      throw new Error("Interactions API returned no interaction id; cannot continue the session chain. Gemini journal: " + session.journalPath);
     }
 
     const thoughts: string[] = [];
@@ -252,7 +259,7 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
     };
 
     await persistSession(session);
-    return { text: answerText, thoughts, usage };
+    return { text: answerText, thoughts, usage, journalPath: session.journalPath };
   });
 
   turnLock = next.catch(() => {}); // keep chain alive even on error
@@ -279,6 +286,7 @@ async function persistSession(session: EditSession): Promise<void> {
     JSON.stringify(
       {
         id: session.id,
+        journalPath: session.journalPath,
         project: session.project,
         files: session.files,
         lastInteractionId: session.lastInteractionId,

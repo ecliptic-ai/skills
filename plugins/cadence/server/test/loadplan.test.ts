@@ -58,6 +58,24 @@ describe("loadPlanFromLog", () => {
     expect(get().clips).toHaveLength(2);
   });
 
+  it.each([
+    ["numeric type", { ...applied, clips: [{ ...applied.clips[0], positionS: "0" }] }],
+    ["bounds", { ...applied, clips: [{ ...applied.clips[0], sourceEndS: 999 }] }],
+    ["overlap", { ...applied, clips: applied.clips.map((c) => ({ ...c, positionS: 0 })) }],
+    ["segment", { ...applied, segmentBounds: { startS: 13, endS: 10 } }],
+    ["empty clips", { ...applied, clips: [] }],
+    ["anchor", { ...applied, clips: [{ ...applied.clips[0], anchor: { sourceTimestampS: "bad" } }] }],
+  ])("rejects invalid %s and preserves the active timeline", async (_, invalid) => {
+    const validPath = join(dir, "valid.json");
+    writeFileSync(validPath, JSON.stringify(applied));
+    await loadPlanFromLog(validPath);
+    const before = structuredClone(get());
+    const badPath = join(dir, "invalid.json");
+    writeFileSync(badPath, JSON.stringify(invalid));
+    await expect(loadPlanFromLog(badPath)).rejects.toThrow(/invalid|clips|segment|source|overlap/i);
+    expect(get()).toEqual(before);
+  });
+
   it("rejects files without an applied plan", async () => {
     const badPath = join(dir, "old-log.json");
     writeFileSync(badPath, JSON.stringify({ ts: "t", tool: "plan-edit", result: { rawClips: [] } }));
