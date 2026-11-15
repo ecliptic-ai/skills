@@ -30,42 +30,44 @@ If the user hasn't given arrangement direction, ask. Reasonable defaults:
 ### 1. Begin the session
 
 ```
-session-begin(videoPath: $0, audioPath: $1, userIntent: "<your synthesis>")
+session-begin(videoPath: $0, audioPath: $1, userIntent: "<your synthesis>", videoResolution?: "high")
 ```
 
-Uploads both files to Gemini and opens a cached conversation. Everything below runs within this session — Gemini remembers the intent across all `reason-*` calls.
+`videoResolution: "high"` sharpens Gemini's per-frame view (~4x video token cost) — worth it for footage with fine detail or on-screen text; omit for typical action footage.
+
+Uploads both files to Gemini and opens a stored server-side conversation. Everything below runs within this session — Gemini remembers the intent across all `reason-*` calls.
 
 ### 2. Measure the audio
 
 ```
-audio-detect-beats(audioPath: $1) → { bpm, durationS, beats }
+audio-detect-beats(audioPath: $1) → { bpm, durationS, beatCount, firstBeatS, lastBeatS }
 ```
 
-Pure DSP, not in the Gemini conversation. Keep the full `beats` array.
+Pure DSP, not in the Gemini conversation. The full beat grid stays server-side — the reason-* tools read it directly, so never ferry beat arrays through your context.
 
 ### 3. Find action moments
 
 ```
-reason-find-action-moments(fps?: 5, focusPrompt?: "<optional refinement>")
+reason-find-action-moments(focusPrompt?: "<optional refinement>")
 ```
 
-Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand.
+Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand. The API samples video at a fixed 1 frame/second here, so moment timestamps carry ~±0.5s uncertainty — `reason-plan-edit` compensates by re-examining each anchor at 24 fps before applying the plan.
 
 ### 4. Pick the energy segment
 
 ```
-reason-pick-energy-segment(beats: <full grid>, targetDurationS: 30, focusPrompt?: "<optional>")
+reason-pick-energy-segment(targetDurationS: 30, focusPrompt?: "<optional>")
 ```
 
-Gemini picks the best audio window, snapped to beats. Returns `{ segmentStartS, segmentEndS, reasoning, usage }`; segment is stored on the session for planning.
+Gemini picks the best audio window; the server snaps the bounds to the detected beat grid (never ask the model for exact beat times). Returns `{ segmentStartS, segmentEndS, reasoning, usage }`; segment is stored on the session for planning.
 
 ### 5. Plan the edit (and apply it)
 
 ```
-reason-plan-edit(beats: <full grid>, stylePrompt?: "<arrangement direction>")
+reason-plan-edit(stylePrompt?: "<arrangement direction>")
 ```
 
-Pulls moments + segment from the session, asks Gemini to plan clip placement (with per-clip anchor metadata + reasoning), and **applies the plan to the timeline directly**. Returns a summary: `{ clipCount, issueCount, errorCount, warningCount, clipIds, segmentBounds, totalGeminiTokens }`.
+Pulls moments + segment from the session, asks Gemini to plan clip placement (with per-clip anchor metadata + reasoning), then **refines each planned anchor in a second perception pass** — a targeted high-fps (24 fps) look at a short excerpt around each anchor pins the true impact frame, compensating for discovery's fixed 1 fps sampling — and **applies the plan to the timeline directly**. Returns a summary: `{ clipCount, issueCount, errorCount, warningCount, clipIds, segmentBounds, totalGeminiTokens, anchorRefinement: { refined, meanAbsShiftS, maxAbsShiftS } }`.
 
 Each clip Gemini produces has an *anchor* — the source frame that should land on a specific beat on the output timeline — plus `buildupS`/`resolutionS` reservations that determine source range and timeline position. A clip can span multiple beat intervals if the moment needs room (explosions, reveals).
 
@@ -107,7 +109,7 @@ Refuses if errors remain. Returns `{ outputPath, outputBytes, clipCount, duratio
 session-end
 ```
 
-Deletes the Gemini cache. Do this even if you hit errors — the cache has a TTL but explicit cleanup is polite.
+Deletes the stored Gemini conversation state. Do this even if you hit errors — stored interactions expire on their own, but explicit cleanup is polite.
 
 ## Report back to the user
 

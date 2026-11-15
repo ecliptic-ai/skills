@@ -7,8 +7,8 @@ This is an MCP server project bootstrapped with [`create-mcp-use-app`](https://m
 First, run the development server:
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Open [http://localhost:3000/inspector](http://localhost:3000/inspector) with your browser to test your server.

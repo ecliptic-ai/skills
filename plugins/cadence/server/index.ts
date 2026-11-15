@@ -6,6 +6,9 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 import { bootstrap } from "./src/bootstrap.js";
@@ -19,15 +22,42 @@ import { renderFinal } from "./src/render/ffmpeg.js";
 const json = (data: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(data) }],
 });
+
+// Probe a clip source's real duration (once per path) so timeline validation
+// can flag clips that reach past end-of-file.
+async function ensureSourceDuration(path: string): Promise<void> {
+  if (timeline.knownSourceDuration(path) !== undefined) return;
+  const meta = await videoSensor.getMetadata(path);
+  timeline.registerSourceDuration(path, meta.durationS);
+}
 const err = (message: string) => ({
   content: [{ type: "text" as const, text: message }],
   isError: true,
 });
 
-const server = new McpServer({
-  name: "cadence",
-  version: "0.2.1",
-});
+// Server instructions mirror the make-montage skill verbatim (frontmatter
+// stripped), so the editorial method reaches the client even when the skill
+// isn't invoked. $0/$1/$2 are defined by the doc's own first line.
+function loadInstructions(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "../skills/make-montage/SKILL.md"), // dev: server/index.ts
+    resolve(here, "../../skills/make-montage/SKILL.md"), // bundled: server/dist/index.js
+  ];
+  const path = candidates.find(existsSync);
+  if (!path) {
+    throw new Error(`cadence: make-montage SKILL.md not found (looked in: ${candidates.join(", ")})`);
+  }
+  return readFileSync(path, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+}
+
+const server = new McpServer(
+  {
+    name: "cadence",
+    version: "0.3.9",
+  },
+  { instructions: loadInstructions() },
+);
 
 // ---------- Resources ----------
 
@@ -56,7 +86,7 @@ server.registerTool(
   "session-begin",
   {
     description:
-      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API, creates an explicit cache with a system instruction summarizing the user's creative intent, and opens a conversation Gemini will carry across subsequent reason-* calls. Must be called before any reason-* tool. Ends any prior session first.",
+      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first.",
     inputSchema: {
       videoPath: z.string().describe("Absolute path to the video source"),
       audioPath: z.string().describe("Absolute path to the audio source"),
@@ -65,14 +95,19 @@ server.registerTool(
         .describe(
           "The user's creative direction for this edit, in their own words or your synthesis. Examples: 'fast-paced hand-to-hand combat highlights for an anime action montage', 'slow cinematic showcase of the protagonist's powers'. This becomes Gemini's primary scoring axis throughout the session.",
         ),
+      videoResolution: z
+        .enum(["low", "medium", "high"])
+        .optional()
+        .describe(
+          "Per-frame detail level for Gemini's view of the video. Sampling is fixed at 1 frame/second by the API; this sets tokens per frame: low/medium ≈70 (default), high ≈280 (~4x video token cost, sharper frames — use for fine visual detail or on-screen text).",
+        ),
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
-  async ({ videoPath, audioPath, userIntent }) => {
-    const s = await session.beginSession({ videoPath, audioPath, userIntent });
+  async ({ videoPath, audioPath, userIntent, videoResolution }) => {
+    const s = await session.beginSession({ videoPath, audioPath, userIntent, videoResolution });
     return json({
       sessionId: s.id,
-      cachedContentEnabled: !!s.cacheName,
       videoFile: s.files.video.name,
       audioFile: s.files.audio.name,
     });
@@ -82,7 +117,7 @@ server.registerTool(
 server.registerTool(
   "session-status",
   {
-    description: "Return the active session's status, including cached artifacts (moments, segment) and turn count.",
+    description: "Return the active session's status, including stored artifacts (moments, segment) and turn count.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -92,7 +127,7 @@ server.registerTool(
 server.registerTool(
   "session-end",
   {
-    description: "End the active session. Deletes the Gemini cache if one was created. No-op if no session is active.",
+    description: "End the active session. Deletes the stored Gemini interaction state (best-effort). No-op if no session is active.",
     inputSchema: {},
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
@@ -107,16 +142,29 @@ server.registerTool(
     inputSchema: {
       message: z.string().describe("The message to send to Gemini within the active session"),
       responseJsonSchema: z
-        .any()
+        .union([z.record(z.string(), z.unknown()), z.string()])
         .optional()
         .describe(
-          "Optional JSON schema. If provided, Gemini must return JSON matching this shape. Otherwise returns free-form text.",
+          "Optional JSON schema object (or the same schema JSON-encoded as a string). If provided, Gemini must return JSON matching this shape. Otherwise returns free-form text.",
         ),
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
   async ({ message, responseJsonSchema }) => {
-    const result = await session.sendTurn(message, { responseJsonSchema });
+    // MCP clients may deliver the schema as a JSON-encoded string (untyped
+    // params serialize that way in some harnesses); normalize at the boundary
+    // so Gemini always receives an object.
+    let schema = responseJsonSchema;
+    if (typeof schema === "string") {
+      try {
+        schema = JSON.parse(schema);
+      } catch {
+        return err(
+          "responseJsonSchema is not valid JSON. Pass a JSON schema object, or that object JSON-encoded as a string.",
+        );
+      }
+    }
+    const result = await session.sendTurn(message, { responseJsonSchema: schema });
     return json({
       text: result.text,
       thoughtCount: result.thoughts.length,
@@ -131,13 +179,22 @@ server.registerTool(
   "audio-detect-beats",
   {
     description:
-      "Detect BPM and every beat timestamp in an audio file using librosa. Deterministic signal processing, not AI inference.",
+      "Detect BPM and every beat timestamp in an audio file using librosa. Deterministic signal processing, not AI inference. The full beat grid is retained server-side for the reason-* tools — the response is a summary, so you never need to pass beats around.",
     inputSchema: {
       audioPath: z.string().describe("Absolute path to the audio file"),
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
-  async ({ audioPath }) => json(await audioSensor.detectBeats(audioPath)),
+  async ({ audioPath }) => {
+    const analysis = await audioSensor.detectBeats(audioPath);
+    return json({
+      bpm: analysis.bpm,
+      durationS: analysis.durationS,
+      beatCount: analysis.beats.length,
+      firstBeatS: analysis.beats[0],
+      lastBeatS: analysis.beats[analysis.beats.length - 1],
+    });
+  },
 );
 
 server.registerTool(
@@ -234,16 +291,8 @@ server.registerTool(
   "reason-find-action-moments",
   {
     description:
-      "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
+      "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). The API samples video at a fixed 1 frame/second, so moment timestamps are accurate to ~±0.5s (set videoResolution on session-begin for sharper frames). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
     inputSchema: {
-      fps: z
-        .number()
-        .min(0.1)
-        .max(60)
-        .optional()
-        .describe(
-          "Frames per second to sample. Default 5 (good for action). Use 1-2 for slow footage, 10+ for very fast action. Cost scales linearly.",
-        ),
       focusPrompt: z
         .string()
         .optional()
@@ -253,18 +302,15 @@ server.registerTool(
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
-  async ({ fps, focusPrompt }) => json(await reason.findActionMoments(fps, focusPrompt)),
+  async ({ focusPrompt }) => json(await reason.findActionMoments(focusPrompt)),
 );
 
 server.registerTool(
   "reason-pick-energy-segment",
   {
     description:
-      "Ask Gemini to listen to the session's audio and pick the best segment for the montage, snapped to the provided beat grid. Requires an active session. Stores the segment in the session's artifacts; returns the picked bounds and reasoning.",
+      "Ask Gemini to listen to the session's audio and pick the best segment for the montage. The bounds are snapped to the detected beat grid server-side. Requires an active session and a prior audio-detect-beats call on the session's audio. Stores the segment in the session's artifacts; returns the picked bounds and reasoning.",
     inputSchema: {
-      beats: z
-        .array(z.number())
-        .describe("Full beat timestamp array (seconds) from audio-detect-beats"),
       targetDurationS: z.number().describe("Desired segment duration in seconds (e.g. 30)"),
       focusPrompt: z
         .string()
@@ -275,19 +321,16 @@ server.registerTool(
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
-  async ({ beats, targetDurationS, focusPrompt }) =>
-    json(await reason.pickEnergySegment(beats, targetDurationS, focusPrompt)),
+  async ({ targetDurationS, focusPrompt }) =>
+    json(await reason.pickEnergySegment(targetDurationS, focusPrompt)),
 );
 
 server.registerTool(
   "reason-plan-edit",
   {
     description:
-      "Ask Gemini to plan the montage and APPLY the plan to the timeline. Uses the session's stored moments and picked segment (call reason-find-action-moments and reason-pick-energy-segment first). Clears any prior timeline state. Returns a summary — for clip-level detail, inspect via timeline-inspect-clip or the timeline resource. If issues exist, resolve them before render-final.",
+      "Ask Gemini to plan the montage and APPLY the plan to the timeline. Uses the session's stored moments and picked segment (call reason-find-action-moments and reason-pick-energy-segment first). Before applying, each clip's anchor is automatically re-examined at 24 fps in a short excerpt around the planned frame (two-pass perception), pinning cuts to true impact frames despite discovery's 1 fps sampling. Clears any prior timeline state. Returns a summary including anchorRefinement shift stats — for clip-level detail, inspect via timeline-inspect-clip or the timeline resource. If issues exist, resolve them before render-final.",
     inputSchema: {
-      beats: z
-        .array(z.number())
-        .describe("Full beat timestamp array (seconds) from audio-detect-beats. The server filters to the segment."),
       stylePrompt: z
         .string()
         .optional()
@@ -297,7 +340,7 @@ server.registerTool(
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
-  async ({ beats, stylePrompt }) => json(await reason.planEdit(beats, stylePrompt)),
+  async ({ stylePrompt }) => json(await reason.planEdit(stylePrompt)),
 );
 
 // ---------- Timeline inspection + conflict resolution ----------
@@ -399,11 +442,31 @@ server.registerTool(
   },
   async ({ sourcePath, sourceStartS, sourceEndS, positionS, description, reasoning }) => {
     try {
+      await ensureSourceDuration(sourcePath);
       const clip = timeline.insertClip(
         { sourcePath, sourceStartS, sourceEndS, positionS, description, reasoning },
         "manual",
       );
       return json({ clip, issues: timeline.listIssues() });
+    } catch (e) {
+      return err(e instanceof Error ? e.message : String(e));
+    }
+  },
+);
+
+server.registerTool(
+  "timeline-load-plan",
+  {
+    description:
+      "Restore a full timeline (clips, anchors, audio track, segment bounds) from a plan-edit log file in one call — no re-planning, no Gemini calls. Accepts a plan-edit log (written to <cache>/logs/ by every reason-plan-edit since 0.3.9) or any JSON file with {clips, audioPath, segmentBounds} in the same shape. Replaces the current timeline.",
+    inputSchema: {
+      logPath: z.string().describe("Absolute path to a plan-edit log JSON or bare applied-plan JSON"),
+    },
+    annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false },
+  },
+  async ({ logPath }) => {
+    try {
+      return json(await reason.loadPlanFromLog(logPath));
     } catch (e) {
       return err(e instanceof Error ? e.message : String(e));
     }
@@ -437,6 +500,7 @@ server.registerTool(
   },
   async ({ sourceUri, videoStartS, videoEndS, positionS }) => {
     try {
+      await ensureSourceDuration(sourceUri);
       return json(timeline.addClip(sourceUri, videoStartS, videoEndS, positionS));
     } catch (e) {
       return err(e instanceof Error ? e.message : String(e));

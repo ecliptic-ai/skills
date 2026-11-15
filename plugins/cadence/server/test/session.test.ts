@@ -1,18 +1,16 @@
 /**
- * Tests for session turnLock serialization and history management.
- * Mocks the Gemini Files API at the files.ts module boundary so nothing hits the network.
+ * Tests for session turnLock serialization and Interactions API chaining.
+ * Mocks the Gemini client at the files.ts module boundary so nothing hits the network.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Must hoist above imports. Defines fake Gemini client whose behavior we
 // control per-test via the exported mock fns.
 vi.mock("../src/files.js", () => {
-  const mockGenerate = vi.fn();
-  const mockCachesCreate = vi.fn().mockResolvedValue({ name: "cache-test" });
-  const mockCachesDelete = vi.fn().mockResolvedValue(undefined);
+  const mockInteractionsCreate = vi.fn();
+  const mockInteractionsDelete = vi.fn().mockResolvedValue(undefined);
   const mockClient = {
-    models: { generateContent: mockGenerate },
-    caches: { create: mockCachesCreate, delete: mockCachesDelete },
+    interactions: { create: mockInteractionsCreate, delete: mockInteractionsDelete },
     files: { get: vi.fn(), upload: vi.fn() },
   };
   return {
@@ -29,37 +27,105 @@ vi.mock("../src/files.js", () => {
 import { beginSession, sendTurn, endSession } from "../src/session.js";
 import { client } from "../src/files.js";
 
-// Grab the same mock fn the session module sees.
-const mockGen = (client() as any).models.generateContent;
+// Grab the same mock fns the session module sees.
+const mockCreate = (client() as any).interactions.create;
+const mockDelete = (client() as any).interactions.delete;
 
+let interactionCounter = 0;
+function fakeInteraction(overrides: Record<string, unknown> = {}) {
+  interactionCounter += 1;
+  return {
+    id: `int-${interactionCounter}`,
+    output_text: "",
+    steps: [],
+    usage: {},
+    ...overrides,
+  };
+}
+
+// Opens a session (which issues the warm-up interaction, id int-1) and then
+// clears call history, so tests observe only their own sendTurn calls.
 async function freshSession() {
+  mockCreate.mockImplementation(async () => fakeInteraction());
   await endSession();
   await beginSession({
     videoPath: "/tmp/fake-video.mp4",
     audioPath: "/tmp/fake-audio.mp3",
     userIntent: "test intent",
   });
+  mockCreate.mockClear();
 }
+
+describe("session warm-up", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+    mockDelete.mockClear();
+    interactionCounter = 0;
+  });
+
+  it("session-begin sends the media files in a warm-up interaction", async () => {
+    mockCreate.mockImplementation(async () => fakeInteraction());
+    await endSession();
+    await beginSession({
+      videoPath: "/tmp/fake-video.mp4",
+      audioPath: "/tmp/fake-audio.mp3",
+      userIntent: "test intent",
+    });
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    const warm = mockCreate.mock.calls[0][0];
+    expect(warm.input.map((p: any) => p.type)).toEqual(["video", "audio", "text"]);
+    expect(warm.input[0].uri).toBe("gs://test");
+    expect(warm.system_instruction).toContain("test intent");
+    expect(warm.generation_config).toEqual({ thinking_level: "minimal", max_output_tokens: 16 });
+    expect(warm.previous_interaction_id).toBeUndefined();
+  });
+
+  it("passes videoResolution through to the warm-up video part", async () => {
+    mockCreate.mockImplementation(async () => fakeInteraction());
+    await endSession();
+    await beginSession({
+      videoPath: "/tmp/fake-video.mp4",
+      audioPath: "/tmp/fake-audio.mp3",
+      userIntent: "test intent",
+      videoResolution: "high",
+    });
+
+    const warm = mockCreate.mock.calls[0][0];
+    expect(warm.input[0].resolution).toBe("high");
+    expect(warm.input[1].resolution).toBeUndefined();
+  });
+
+  it("session-begin throws when the warm-up returns no interaction id", async () => {
+    mockCreate.mockResolvedValue(fakeInteraction({ id: undefined }));
+    await endSession();
+    await expect(
+      beginSession({
+        videoPath: "/tmp/fake-video.mp4",
+        audioPath: "/tmp/fake-audio.mp3",
+        userIntent: "test intent",
+      }),
+    ).rejects.toThrow(/warm-up/);
+  });
+});
 
 describe("turnLock serialization", () => {
   beforeEach(() => {
-    mockGen.mockReset();
+    mockCreate.mockReset();
+    mockDelete.mockClear();
+    interactionCounter = 0;
   });
 
   it("serializes two concurrent sendTurn calls", async () => {
-    const order: string[] = [];
-    mockGen.mockImplementation(async (req: any) => {
-      const msg = req.contents[req.contents.length - 1].parts[0].text;
-      order.push(`start:${msg}`);
-      await new Promise((r) => setTimeout(r, msg === "slow" ? 50 : 10));
-      order.push(`end:${msg}`);
-      return {
-        candidates: [{ content: { parts: [{ text: `reply-${msg}` }] } }],
-        usageMetadata: {},
-      };
-    });
-
     await freshSession();
+
+    const order: string[] = [];
+    mockCreate.mockImplementation(async (req: any) => {
+      order.push(`start:${req.input}`);
+      await new Promise((r) => setTimeout(r, req.input === "slow" ? 50 : 10));
+      order.push(`end:${req.input}`);
+      return fakeInteraction({ output_text: `reply-${req.input}` });
+    });
 
     const [r1, r2] = await Promise.all([sendTurn("slow"), sendTurn("fast")]);
 
@@ -69,88 +135,113 @@ describe("turnLock serialization", () => {
     expect(order).toEqual(["start:slow", "end:slow", "start:fast", "end:fast"]);
   });
 
-  it("history accumulates in call order across turns", async () => {
-    mockGen.mockImplementation(async (req: any) => {
-      const msg = req.contents[req.contents.length - 1].parts[0].text;
-      return {
-        candidates: [{ content: { parts: [{ text: `r-${msg}` }] } }],
-        usageMetadata: {},
-      };
-    });
+  it("chains every turn via previous_interaction_id, starting from the warm-up", async () => {
+    await freshSession(); // warm-up is int-1
 
+    mockCreate.mockImplementation(async (req: any) =>
+      fakeInteraction({ output_text: `r-${req.input}` }),
+    );
+    await sendTurn("q1"); // int-2
+    await sendTurn("q2"); // int-3
+
+    const firstCall = mockCreate.mock.calls[0][0];
+    const secondCall = mockCreate.mock.calls[1][0];
+
+    // Turns send only the message; the files traveled with the warm-up.
+    expect(firstCall.input).toBe("q1");
+    expect(firstCall.previous_interaction_id).toBe("int-1");
+    expect(secondCall.input).toBe("q2");
+    expect(secondCall.previous_interaction_id).toBe("int-2");
+  });
+
+  it("re-specifies system_instruction and thinking_summaries on every turn", async () => {
     await freshSession();
+
+    mockCreate.mockImplementation(async () => fakeInteraction());
     await sendTurn("q1");
     await sendTurn("q2");
 
-    // On the second call the contents should be [user-q1, model-r-q1, user-q2]
-    const secondCallArgs = mockGen.mock.calls[1][0];
-    const contents = secondCallArgs.contents;
-    expect(contents).toHaveLength(3);
-    expect(contents[0].role).toBe("user");
-    expect(contents[0].parts[0].text).toBe("q1");
-    expect(contents[1].role).toBe("model");
-    expect(contents[1].parts[0].text).toBe("r-q1");
-    expect(contents[2].role).toBe("user");
-    expect(contents[2].parts[0].text).toBe("q2");
+    for (const [req] of mockCreate.mock.calls) {
+      expect(req.system_instruction).toContain("test intent");
+      expect(req.generation_config).toEqual({ thinking_summaries: "auto" });
+    }
+  });
+
+  it("passes a per-turn thinkingLevel into generation_config", async () => {
+    await freshSession();
+    mockCreate.mockResolvedValue(fakeInteraction());
+
+    await sendTurn("simple judgment", { thinkingLevel: "low" });
+
+    const req = mockCreate.mock.calls[0][0];
+    expect(req.generation_config).toEqual({ thinking_summaries: "auto", thinking_level: "low" });
   });
 
   it("a failed turn does not break the lock chain", async () => {
-    mockGen
-      .mockRejectedValueOnce(new Error("api error"))
-      .mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: "ok" }] } }],
-        usageMetadata: {},
-      });
-
     await freshSession();
+
+    mockCreate
+      .mockRejectedValueOnce(new Error("api error"))
+      .mockResolvedValueOnce(fakeInteraction({ output_text: "ok" }));
+
     await expect(sendTurn("failing")).rejects.toThrow("api error");
     const r = await sendTurn("good");
     expect(r.text).toBe("ok");
   });
 
-  it("passes cachedContent config when session has a cache", async () => {
-    mockGen.mockResolvedValue({
-      candidates: [{ content: { parts: [{ text: "x" }] } }],
-      usageMetadata: {},
-    });
+  it("throws when the API returns no interaction id", async () => {
     await freshSession();
-    await sendTurn("hello");
-    const callArgs = mockGen.mock.calls[0][0];
-    expect(callArgs.config.cachedContent).toBe("cache-test");
+    mockCreate.mockResolvedValue(fakeInteraction({ id: undefined }));
+
+    await expect(sendTurn("hello")).rejects.toThrow(/no interaction id/);
   });
 
-  it("passes responseJsonSchema when provided", async () => {
-    mockGen.mockResolvedValue({
-      candidates: [{ content: { parts: [{ text: "{}" }] } }],
-      usageMetadata: {},
-    });
+  it("passes response_format when responseJsonSchema is provided", async () => {
     await freshSession();
+    mockCreate.mockResolvedValue(fakeInteraction({ output_text: "{}" }));
+
     const schema = { type: "object", properties: {} };
     await sendTurn("hello", { responseJsonSchema: schema });
-    const callArgs = mockGen.mock.calls[0][0];
-    expect(callArgs.config.responseMimeType).toBe("application/json");
-    expect(callArgs.config.responseJsonSchema).toBe(schema);
+
+    const req = mockCreate.mock.calls[0][0];
+    expect(req.response_format).toEqual({
+      type: "text",
+      mime_type: "application/json",
+      schema,
+    });
   });
 
-  it("separates thought-flagged parts from answer text", async () => {
-    mockGen.mockResolvedValue({
-      candidates: [
-        {
-          content: {
-            parts: [
-              { text: "internal reasoning", thought: true },
-              { text: "the answer" },
-              { text: " continued", thought: false },
-            ],
-          },
-        },
-      ],
-      usageMetadata: { thoughtsTokenCount: 5 },
-    });
+  it("collects thought summaries from thought steps", async () => {
     await freshSession();
+    mockCreate.mockResolvedValue(
+      fakeInteraction({
+        output_text: "the answer",
+        steps: [
+          {
+            type: "thought",
+            signature: "sig",
+            summary: [{ type: "text", text: "internal reasoning" }],
+          },
+          { type: "model_output", content: [{ type: "text", text: "the answer" }] },
+        ],
+        usage: { total_thought_tokens: 5, total_tokens: 42 },
+      }),
+    );
+
     const r = await sendTurn("hi");
-    expect(r.text).toBe("the answer continued");
+    expect(r.text).toBe("the answer");
     expect(r.thoughts).toEqual(["internal reasoning"]);
     expect(r.usage.thoughtsTokens).toBe(5);
+    expect(r.usage.totalTokens).toBe(42);
+  });
+
+  it("deletes the stored interaction chain on session end", async () => {
+    await freshSession(); // warm-up is int-1
+    mockCreate.mockResolvedValue(fakeInteraction());
+
+    await sendTurn("hello"); // int-2
+    await endSession();
+
+    expect(mockDelete).toHaveBeenCalledWith("int-2");
   });
 });

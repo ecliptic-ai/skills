@@ -1,4 +1,6 @@
 .DS_Store
+.env
+server/.env
 
 # npm
 server/node_modules/

@@ -1,7 +1,8 @@
 .DS_Store
 .claude/*.local.md
+skills-lock.json
+.claude
 .agents
 *.env
 *.env.local
-skills-lock.json
 AGENTS.md

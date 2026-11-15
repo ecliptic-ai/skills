@@ -1,5 +1,6 @@
 {
   "name": "cadence",
+  "version": "0.3.9",
   "description": "AI-augmented video splicing framework — sensors, shared timeline, renderer. Ships a TypeScript MCP server plus a Python librosa sidecar for beat detection.",
   "author": {
     "name": "frontboat",
@@ -17,6 +18,12 @@
       "description": "Gemini API key (get from https://aistudio.google.com/apikey)",
       "sensitive": true,
       "required": true
+    },
+    "gemini_model": {
+      "type": "string",
+      "title": "Gemini model",
+      "description": "Gemini model for all reasoning calls (default: gemini-3.6-flash). Use gemini-3.5-flash-lite for lower cost, gemini-3.1-pro-preview for higher quality. Must support video+audio input and the Interactions API.",
+      "required": false
     }
   }
 }

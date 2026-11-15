@@ -16,6 +16,7 @@ import {
   inspectClip,
   hasErrors,
   get,
+  registerSourceDuration,
   type PlanClipInput,
 } from "../src/timeline.js";
 
@@ -307,5 +308,63 @@ describe("reset", () => {
     expect(s.issues).toHaveLength(0);
     expect(s.planThoughts).toBeNull();
     expect(s.segmentBounds).toBeNull();
+  });
+});
+
+describe("media-duration validation", () => {
+  beforeEach(() => reset());
+
+  it("flags a clip whose source range reaches past end-of-file as an error", () => {
+    const EOF_SRC = "/tmp/eof-video.mp4";
+    registerSourceDuration(EOF_SRC, 189.6);
+
+    applyPlan(
+      [mkClip({ sourcePath: EOF_SRC, positionS: 0, sourceStartS: 184.0, sourceEndS: 193.59 })],
+      { origin: "test", resetFirst: true },
+    );
+
+    const issues = listIssues();
+    expect(issues).toHaveLength(1);
+    expect(issues[0].type).toBe("source-bounds");
+    expect(issues[0].severity).toBe("error");
+    expect(issues[0].message).toContain("exceeds media duration");
+    expect(issues[0].deltaS).toBeCloseTo(3.99, 2);
+    expect(hasErrors()).toBe(true);
+  });
+
+  it("accepts clips within media duration and stays silent for unknown sources", () => {
+    const EOF_SRC = "/tmp/eof-video.mp4";
+    registerSourceDuration(EOF_SRC, 189.6);
+
+    applyPlan(
+      [
+        mkClip({ sourcePath: EOF_SRC, positionS: 0, sourceStartS: 184.0, sourceEndS: 189.6 }),
+        // unknown source: no duration registered → no EOF check possible
+        mkClip({ sourcePath: "/tmp/unprobed.mp4", positionS: 5.6, sourceStartS: 0, sourceEndS: 500 }),
+      ],
+      { origin: "test", resetFirst: true },
+    );
+
+    expect(listIssues().filter((i) => i.type === "source-bounds")).toHaveLength(0);
+  });
+});
+
+describe("float tolerance on position", () => {
+  beforeEach(() => reset());
+
+  it("does not flag a floating-point-epsilon negative position", () => {
+    applyPlan(
+      [mkClip({ positionS: -1e-9, sourceStartS: 10, sourceEndS: 11 })],
+      { origin: "test", resetFirst: true },
+    );
+    expect(listIssues().filter((i) => i.type === "out-of-segment")).toHaveLength(0);
+  });
+
+  it("still flags genuinely negative positions", () => {
+    applyPlan(
+      [mkClip({ positionS: -0.5, sourceStartS: 10, sourceEndS: 11 })],
+      { origin: "test", resetFirst: true },
+    );
+    expect(listIssues().some((i) => i.type === "out-of-segment" && i.severity === "error")).toBe(true);
   });
 });

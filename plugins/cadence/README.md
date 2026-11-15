@@ -36,11 +36,11 @@ Plus utilities: `gemini-list-files`, `gemini-delete-file`, `gemini-purge-orphans
 ```bash
 # One-time
 cd server
-npm install
+bun install
 python3 -m venv python/venv && python/venv/bin/pip install -r python/requirements.txt
 
 # Per session (from server/)
-GEMINI_API_KEY=... npm run dev
+GEMINI_API_KEY=... bun run dev
 ```
 
 Server runs at `http://localhost:3000/mcp`. Add to Claude Code:

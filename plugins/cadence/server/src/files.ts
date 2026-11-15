@@ -80,22 +80,35 @@ type CacheEntry = GeminiFile & {
   uploadedAtMs: number;
 };
 
-let cacheMem: Record<string, CacheEntry> | null = null;
+// Single-flight load: concurrent callers (e.g. beginSession's parallel video +
+// audio uploads) must share ONE cache object, or their mutations race and the
+// last save clobbers the other's entry — which once left an active session's
+// video classified as an orphan.
+let cacheLoad: Promise<Record<string, CacheEntry>> | null = null;
 
-async function loadCache(): Promise<Record<string, CacheEntry>> {
-  if (cacheMem) return cacheMem;
-  try {
-    const raw = await readFileRaw(CACHE_PATH, "utf8");
-    cacheMem = JSON.parse(raw);
-  } catch {
-    cacheMem = {};
-  }
-  return cacheMem!;
+function loadCache(): Promise<Record<string, CacheEntry>> {
+  cacheLoad ??= (async () => {
+    try {
+      return JSON.parse(await readFileRaw(CACHE_PATH, "utf8"));
+    } catch {
+      return {};
+    }
+  })();
+  return cacheLoad;
 }
 
-async function saveCache(cache: Record<string, CacheEntry>): Promise<void> {
-  await mkdir(dirname(CACHE_PATH), { recursive: true });
-  await writeFile(CACHE_PATH, JSON.stringify(cache, null, 2));
+// Serialize writes so concurrent saves can't interleave on the same file.
+// The shared object is serialized at write time, so the last write always
+// contains every caller's mutations.
+let saveChain: Promise<void> = Promise.resolve();
+
+function saveCache(cache: Record<string, CacheEntry>): Promise<void> {
+  const next = saveChain.then(async () => {
+    await mkdir(dirname(CACHE_PATH), { recursive: true });
+    await writeFile(CACHE_PATH, JSON.stringify(cache, null, 2));
+  });
+  saveChain = next.catch(() => {});
+  return next;
 }
 
 export async function uploadAndWait(path: string, mimeType: string): Promise<GeminiFile> {
@@ -109,11 +122,20 @@ export async function uploadAndWait(path: string, mimeType: string): Promise<Gem
     try {
       const remote = await ai.files.get({ name: cached.name });
       if (remote.state === "ACTIVE") {
+        console.error(`cadence: reusing cached upload ${cached.name} for ${basename(absPath)}`);
         return { name: cached.name, uri: cached.uri, mimeType: cached.mimeType };
       }
-    } catch {
-      // Fall through to re-upload.
+      console.error(
+        `cadence: cached upload ${cached.name} for ${basename(absPath)} is ${remote.state}; re-uploading`,
+      );
+    } catch (e) {
+      // Fall through to re-upload — but say why, so silent cache misses are diagnosable.
+      console.error(
+        `cadence: cache verify failed for ${cached.name} (${e instanceof Error ? e.message : String(e)}); re-uploading ${basename(absPath)}`,
+      );
     }
+  } else if (cached) {
+    console.error(`cadence: ${basename(absPath)} changed on disk since last upload; re-uploading`);
   }
 
   const buffer = await readFile(absPath);

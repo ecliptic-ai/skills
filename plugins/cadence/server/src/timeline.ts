@@ -72,6 +72,20 @@ export type TimelineState = {
 
 const TOLERANCE_S = 0.03; // 30ms rounding tolerance for adjacency / drift checks
 
+// Real media durations, keyed by source path. Facts about files, not edit
+// state — survives reset(). Populated by callers that can probe (ffprobe);
+// validation uses them to catch clips that reach past end-of-file, which a
+// pure geometry check cannot see.
+const sourceDurations = new Map<string, number>();
+
+export function registerSourceDuration(path: string, durationS: number): void {
+  sourceDurations.set(path, durationS);
+}
+
+export function knownSourceDuration(path: string): number | undefined {
+  return sourceDurations.get(path);
+}
+
 let state: TimelineState = {
   clips: [],
   audio: null,
@@ -313,7 +327,17 @@ function revalidate(): void {
         message: `${c.id}: source.endS (${c.source.endS.toFixed(3)}) must exceed source.startS (${c.source.startS.toFixed(3)})`,
       });
     }
-    if (c.positionS < 0) {
+    const mediaDuration = sourceDurations.get(c.source.path);
+    if (mediaDuration !== undefined && c.source.endS > mediaDuration + TOLERANCE_S) {
+      issues.push({
+        type: "source-bounds",
+        severity: "error",
+        affectedClipIds: [c.id],
+        message: `${c.id}: source.endS (${c.source.endS.toFixed(3)}s) exceeds media duration (${mediaDuration.toFixed(3)}s)`,
+        deltaS: c.source.endS - mediaDuration,
+      });
+    }
+    if (c.positionS < -TOLERANCE_S) {
       issues.push({
         type: "out-of-segment",
         severity: "error",
