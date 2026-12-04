@@ -1,0 +1,47 @@
+{
+  "name": "cadence",
+  "version": "0.3.9",
+  "description": "AI-augmented video splicing framework — sensors, shared timeline, renderer. Ships a TypeScript MCP server plus a Python librosa sidecar for beat detection.",
+  "author": {
+    "name": "frontboat",
+    "email": "frontboat@proton.me",
+    "url": "https://x.com/frontboat"
+  },
+  "homepage": "https://github.com/ecliptic-ai/skills/tree/main/plugins/cadence",
+  "repository": "https://github.com/ecliptic-ai/skills",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "editing",
+    "ffmpeg",
+    "gemini",
+    "librosa",
+    "mcp",
+    "beat-detection"
+  ],
+  "skills": "./skills/",
+  "mcpServers": {
+    "cadence": {
+      "command": "node",
+      "env_vars": [
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL"
+      ],
+      "args": [
+        "${PLUGIN_ROOT}/server/codex.mjs"
+      ],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  },
+  "interface": {
+    "displayName": "Cadence",
+    "shortDescription": "Cut video to the beat",
+    "developerName": "Ecliptic-AI",
+    "category": "Creativity",
+    "defaultPrompt": [
+      "Make a beat-synced montage from my video and music."
+    ],
+    "logo": "./server/public/icon.svg",
+    "composerIcon": "./server/public/icon.svg"
+  }
+}

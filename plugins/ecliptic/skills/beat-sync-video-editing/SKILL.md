@@ -37,28 +37,30 @@ Every edit starts as an EditPlan — a JSON structure that describes which video
 
 ## Workflow: From Files to Final Video
 
+Resolve the video, audio, plan and output paths in the user's workspace first. Run each command below with the directory containing this installed `SKILL.md` as its working directory. From there, `../../scripts/` contains the plugin's helpers and `references/` contains the editing guides. Use absolute paths for the user's files, and choose a fresh output path for each render.
+
 ### Step 1: Generate EditPlan via Gemini
 
 Run the Gemini script to analyze video + audio and produce a plan:
 
 ```bash
 # Fresh upload (default: files kept 48h for reuse, ECLIPTIC_FILES printed on stderr):
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh \
-  --video <video_path> \
-  --audio <audio_path> \
-  --prompt "<user's edit description>"
+bash ../../scripts/gemini-edit-plan.sh \
+  --video "<video_path>" \
+  --audio "<audio_path>" \
+  --prompt "<user's edit description>" > "<plan_path>"
 
 # Reuse previously uploaded files (skips upload, much faster):
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh \
-  --video-uri <uri> --video-mime <mime> \
-  --audio-uri <uri> --audio-mime <mime> \
-  --prompt "<different description>"
+bash ../../scripts/gemini-edit-plan.sh \
+  --video-uri "<video_uri>" --video-mime "<video_mime>" \
+  --audio-uri "<audio_uri>" --audio-mime "<audio_mime>" \
+  --prompt "<different description>" > "<plan_path>"
 
 # One-shot mode (delete files immediately after use):
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh \
-  --video <video_path> \
-  --audio <audio_path> \
-  --prompt "<description>" --cleanup
+bash ../../scripts/gemini-edit-plan.sh \
+  --video "<video_path>" \
+  --audio "<audio_path>" \
+  --prompt "<description>" --cleanup > "<plan_path>"
 ```
 
 - Outputs EditPlan JSON to stdout, progress to stderr
@@ -70,7 +72,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh \
 - Video: mp4, mov, avi, mpeg, mpg, webm, wmv, 3gpp (not mkv — see Troubleshooting)
 - Audio: mp3, wav, aac, ogg, flac, m4a, opus, aiff
 
-**File lifecycle.** The script keeps uploaded files by default so subsequent runs can reuse them without re-uploading. Gemini enforces a 48-hour TTL — after that, URIs go stale and must be re-uploaded. Each run emits an `ECLIPTIC_FILES` JSON line on stderr containing `video_name`, `audio_name`, URIs, and MIME types — capture this to iterate with `--video-uri` / `--audio-uri`. The script also prints the exact `cleanup-gemini-files.sh` command at the end of every fresh-upload run so deletion is explicit and copy-pasteable. If the `ECLIPTIC_FILES` line is lost, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/list-gemini-files.sh` lists everything currently uploaded — names, URIs, MIME types, and expiration times. To flip the default to one-shot deletion, pass `--cleanup` or export `GEMINI_CLEANUP=1` in the environment. `--no-cleanup` is accepted as a no-op alias for the default.
+**File lifecycle.** A fresh upload keeps files for 48 hours by default. Save the `ECLIPTIC_FILES` JSON line from stderr for subsequent runs with `--video-uri` and `--audio-uri`. It includes both file names, URIs and MIME types. The script also prints a cleanup command you can run from any directory. To recover these details, run `bash ../../scripts/list-gemini-files.sh` from the skill directory. For a one-shot edit, pass `--cleanup` or set `GEMINI_CLEANUP=1` to delete the uploads after the planning request.
 
 **Model selection.** The script defaults to `gemini-3.6-flash`. To use a different model, export `GEMINI_MODEL` before invocation:
 
@@ -97,7 +99,7 @@ export GEMINI_THINKING_LEVEL=medium    # minimal | low | medium | high
 ### Step 2: Validate the Plan
 
 ```bash
-echo '<plan_json>' | bash ${CLAUDE_PLUGIN_ROOT}/scripts/validate-plan.sh
+bash ../../scripts/validate-plan.sh "<plan_path>"
 ```
 
 - Outputs `{"valid": true, "errors": []}` or `{"valid": false, "errors": [...]}`
@@ -106,7 +108,7 @@ echo '<plan_json>' | bash ${CLAUDE_PLUGIN_ROOT}/scripts/validate-plan.sh
 ### Step 3: Build FFmpeg Filters
 
 ```bash
-echo '<plan_json>' | bash ${CLAUDE_PLUGIN_ROOT}/scripts/build-filter.sh
+bash ../../scripts/build-filter.sh "<plan_path>"
 ```
 
 - Outputs `{"videoFilter": "...", "audioFilter": "...", "fullFilter": "..."}`
@@ -115,7 +117,7 @@ echo '<plan_json>' | bash ${CLAUDE_PLUGIN_ROOT}/scripts/build-filter.sh
 ### Step 4: Render with FFmpeg
 
 ```bash
-ffmpeg -y -i "<video_path>" -i "<audio_path>" \
+ffmpeg -n -i "<video_path>" -i "<audio_path>" \
   -filter_complex "<fullFilter>" \
   -map "[outv]" -map "[outa]" \
   -c:v libx264 -preset fast -crf 23 \
@@ -140,13 +142,13 @@ For a 3-clip edit, the `fullFilter` looks like:
 - `concat` joins all video segments in order
 - `atrim` extracts the audio section
 
-For the full FFmpeg filter reference, see `${CLAUDE_SKILL_DIR}/references/ffmpeg-filters.md`.
+For the full FFmpeg filter reference, see [FFmpeg filters](references/ffmpeg-filters.md).
 
 ## Troubleshooting
 
 **Duration mismatch error**: Clip durations don't sum to `audio_duration`. Fix by adjusting the last clip's duration to absorb the difference, or re-run Gemini with a stricter prompt.
 
-**FFmpeg "Error" in stderr**: FFmpeg writes progress and warnings to stderr. Only treat it as a real error if the output file wasn't created. Check for actual error patterns like `No such file`, `Invalid data`, or `Conversion failed`.
+**FFmpeg errors**: FFmpeg writes progress and warnings to stderr. Check its exit status before reporting success. On failure, look for messages such as `No such file`, `Invalid data`, or `Conversion failed`.
 
 **Unsupported format (.mkv)**: The Interactions API does not accept Matroska. Remux losslessly first: `ffmpeg -i input.mkv -c copy input.mp4`.
 
@@ -158,13 +160,13 @@ For the full FFmpeg filter reference, see `${CLAUDE_SKILL_DIR}/references/ffmpeg
 
 ### Reference Files
 
-- **`${CLAUDE_SKILL_DIR}/references/ffmpeg-filters.md`** — Detailed FFmpeg filter_complex syntax, encoding options, common flags
-- **`${CLAUDE_SKILL_DIR}/references/edit-plan-schema.md`** — Full EditPlan JSON schema, validation rules, edge cases
+- [FFmpeg filters](references/ffmpeg-filters.md) — Detailed FFmpeg filter_complex syntax, encoding options, common flags
+- [EditPlan schema](references/edit-plan-schema.md) — Full EditPlan JSON schema, validation rules, edge cases
 
 ### Scripts
 
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/gemini-edit-plan.sh`** — Upload to Gemini via REST API, get EditPlan (supports `--cleanup` and reuse of uploaded files via `--video-uri`/`--audio-uri`)
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/validate-plan.sh`** — Validate EditPlan JSON
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/build-filter.sh`** — Convert EditPlan to FFmpeg filters
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/list-gemini-files.sh`** — List uploaded files with names, URIs, and expiration times
-- **`${CLAUDE_PLUGIN_ROOT}/scripts/cleanup-gemini-files.sh`** — Delete uploaded files from Gemini when done iterating
+- [gemini-edit-plan.sh](../../scripts/gemini-edit-plan.sh) — Generate an EditPlan from local media or existing Gemini file URIs
+- [validate-plan.sh](../../scripts/validate-plan.sh) — Validate EditPlan JSON
+- [build-filter.sh](../../scripts/build-filter.sh) — Convert EditPlan to FFmpeg filters
+- [list-gemini-files.sh](../../scripts/list-gemini-files.sh) — List uploaded files with names, URIs, and expiration times
+- [cleanup-gemini-files.sh](../../scripts/cleanup-gemini-files.sh) — Delete uploaded files from Gemini when done iterating

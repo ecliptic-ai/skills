@@ -20,10 +20,10 @@ const CACHE_PATH = resolve(CACHE_DIR, "gemini-files.json");
 let cachedClient: GoogleGenAI | null = null;
 export function client(): GoogleGenAI {
   if (!cachedClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       throw new Error(
-        "Gemini API key is not configured. Open /plugin → Installed → cadence → Configure options to set gemini_api_key, then /reload-plugins.",
+        "Cadence needs GEMINI_API_KEY for Gemini requests. In Codex, configure the key as described in the Cadence README. In Claude Code, set gemini_api_key in the plugin options and reload the plugin.",
       );
     }
     cachedClient = new GoogleGenAI({ apiKey });

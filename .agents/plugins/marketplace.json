@@ -1,0 +1,32 @@
+{
+  "name": "skills",
+  "interface": {
+    "displayName": "Ecliptic AI"
+  },
+  "plugins": [
+    {
+      "name": "ecliptic",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ecliptic"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    },
+    {
+      "name": "cadence",
+      "source": {
+        "source": "local",
+        "path": "./plugins/cadence"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    }
+  ]
+}

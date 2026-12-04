@@ -2,7 +2,10 @@
 .claude/*.local.md
 skills-lock.json
 .claude
-.agents
+**/.agents/*
+!/.agents/plugins/
+/.agents/plugins/*
+!/.agents/plugins/marketplace.json
 *.env
 *.env.local
 AGENTS.md

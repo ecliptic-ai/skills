@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A Claude Code plugin marketplace (`ecliptic-ai/skills`). `.claude-plugin/marketplace.json` at the root lists the plugins; each plugin lives under `plugins/<name>/` with its own `.claude-plugin/plugin.json` manifest. Two plugins, both doing beat-synced video editing with different architectures:
+A plugin marketplace for Claude Code and Codex (`ecliptic-ai/skills`). Each plugin lives under `plugins/<name>/`. Claude uses `.claude-plugin/marketplace.json` and Codex uses `.agents/plugins/marketplace.json`. Both hosts use the same skills and bundled runtime. Two plugins, both doing beat-synced video editing with different architectures:
 
 - **`plugins/ecliptic`** — script-based. A skill + slash command + agent that drive plain bash scripts (`scripts/*.sh`) calling the Gemini REST API via curl/jq and rendering with ffmpeg. No build step, no server.
 - **`plugins/cadence`** — a bundled TypeScript MCP server (`server/`) with a Python librosa sidecar (`server/python/beats.py`) for beat detection. This is where all the real code is.
@@ -41,7 +41,7 @@ Three layers, deliberately separated:
 
 **Format boundaries**: librosa and ffmpeg speak seconds; Gemini speaks MM:SS.mmm. All conversions live at the `reason.ts` boundary — every other module sees seconds only.
 
-**Bootstrap** (`src/bootstrap.ts`): runs before the transport connects. Verifies `GEMINI_API_KEY`, python3, ffmpeg, ffprobe; in plugin mode (env vars `PYTHON_BIN`/`BEATS_SCRIPT`/`CACHE_DIR` injected by `.mcp.json` from `${CLAUDE_PLUGIN_DATA}`) it creates/updates the venv and re-runs pip when `requirements.txt` changes. Dev mode leaves those env vars unset and expects a hand-managed venv at `server/python/venv/`.
+**Startup.** Claude uses `.mcp.json` and checks prerequisites before connecting. Codex uses `mcp.json` and `server/codex.mjs`, stores its cache and venv under `PLUGIN_DATA`, and prepares Python on the first beat call. Both hosts use `server/python/requirements.txt`. Dev mode expects a venv at `server/python/venv/`.
 
 **Lean tool responses**: MCP tool results stay small (counts, summaries, IDs); verbose Gemini reasoning traces go to disk logs under the cache dir. Every inference request, response, and API error (warm-up, session turn, and refinement attempt) is appended to the session `journalPath` JSONL before parsing. Treat this as immutable evidence; edit only the separate `planPath` proposal. Failed imports preserve the active timeline and report field/geometry errors for repair. Detail is inspectable via `timeline-inspect-clip` and the `timeline://active` resource.
 

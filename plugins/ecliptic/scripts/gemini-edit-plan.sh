@@ -389,7 +389,8 @@ if [[ "$REUSE_MODE" == false ]]; then
       '{video_name: $video_name, video_uri: $video_uri, video_mime: $video_mime, audio_name: $audio_name, audio_uri: $audio_uri, audio_mime: $audio_mime}')
     echo "ECLIPTIC_FILES=${ECLIPTIC_JSON}" >&2
     echo "Files kept for reuse (48h TTL). Reuse with --video-uri/--audio-uri." >&2
-    echo "Delete now: bash \${CLAUDE_PLUGIN_ROOT}/scripts/cleanup-gemini-files.sh ${VIDEO_NAME} ${AUDIO_NAME}" >&2
+    scripts_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    printf 'Delete now: bash %q %q %q\n' "$scripts_dir/cleanup-gemini-files.sh" "$VIDEO_NAME" "$AUDIO_NAME" >&2
   fi
 fi
 

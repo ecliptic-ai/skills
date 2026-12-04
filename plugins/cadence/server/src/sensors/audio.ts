@@ -5,9 +5,10 @@
 import { execa } from "execa";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { ensureBeatEnvironment } from "../bootstrap.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-// In plugin mode these are set by .mcp.json (CLAUDE_PLUGIN_ROOT / CLAUDE_PLUGIN_DATA).
+// The plugin launcher supplies both paths.
 // In local dev, fall back to repo-relative paths under server/.
 const BEATS_SCRIPT = process.env.BEATS_SCRIPT || resolve(__dirname, "../../python/beats.py");
 const PYTHON = process.env.PYTHON_BIN || resolve(__dirname, "../../python/venv/bin/python3");
@@ -25,6 +26,7 @@ export type BeatAnalysis = {
 const beatCache = new Map<string, BeatAnalysis>();
 
 export async function detectBeats(audioPath: string): Promise<BeatAnalysis> {
+  if (process.env.CADENCE_LAZY_SETUP === "1") await ensureBeatEnvironment();
   const { stdout } = await execa(PYTHON, [BEATS_SCRIPT, audioPath]);
   const parsed = JSON.parse(stdout);
   const analysis: BeatAnalysis = {

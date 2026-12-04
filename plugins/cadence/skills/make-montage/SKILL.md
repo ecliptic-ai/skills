@@ -4,11 +4,11 @@ description: Build a beat-synced video montage from a video and audio file by or
 argument-hint: <video-path> <audio-path> [output-path]
 ---
 
-Build a beat-synced montage from the arguments: `$0` is the video path, `$1` is the audio path, `$2` is the optional output path (default: `montage.mp4` in the current working directory).
+Read the video path, audio path, and optional output path from the request (or the slash command arguments in Claude Code). Resolve them to absolute paths. The default output is `montage.mp4` in the current working directory.
 
 ## How this skill thinks
 
-Cadence runs as a **three-party conversation**: you (Claude) orchestrate tool calls; Gemini acts as the subject-matter expert for video/audio perception and creative judgment; the user speaks through you. Gemini's reasoning carries *across* the calls in a session — it remembers what moments it found, which segment it picked, and why. Your job is to synthesize the user's raw request into a coherent `userIntent` at session-begin, then make targeted calls and inspect results.
+Cadence runs as a **three-party conversation**: the local agent (Codex or Claude) orchestrates tool calls; Gemini acts as the subject-matter expert for video/audio perception and creative judgment; the user speaks through you. Gemini's reasoning carries *across* the calls in a session — it remembers what moments it found, which segment it picked, and why. Your job is to synthesize the user's raw request into a coherent `userIntent` at session-begin, then make targeted calls and inspect results.
 
 ## Interpreting the user's request
 
@@ -30,7 +30,7 @@ If the user hasn't given arrangement direction, ask. Reasonable defaults:
 ### 1. Begin the session
 
 ```
-session-begin(videoPath: $0, audioPath: $1, userIntent: "<your synthesis>", videoResolution?: "high")
+session-begin(videoPath: <video path>, audioPath: <audio path>, userIntent: "<your synthesis>", videoResolution?: "high")
 ```
 
 `videoResolution: "high"` sharpens Gemini's per-frame view (~4x video token cost) — worth it for footage with fine detail or on-screen text; omit for typical action footage.
@@ -40,7 +40,7 @@ Uploads both files to Gemini and opens a stored server-side conversation. Everyt
 ### 2. Measure the audio
 
 ```
-audio-detect-beats(audioPath: $1) → { bpm, durationS, beatCount, firstBeatS, lastBeatS }
+audio-detect-beats(audioPath: <audio path>) → { bpm, durationS, beatCount, firstBeatS, lastBeatS }
 ```
 
 Pure DSP, not in the Gemini conversation. The full beat grid stays server-side — the reason-* tools read it directly, so never ferry beat arrays through your context.
@@ -113,7 +113,7 @@ intended proposal is loaded and error count is zero.
 ### 7. Render
 
 ```
-render-final(outputPath: $2 or "montage.mp4")
+render-final(outputPath: <absolute output path>)
 ```
 
 Refuses if errors remain. Returns `{ outputPath, outputBytes, clipCount, durationS, warnings }`.
@@ -135,4 +135,4 @@ After render, summarize in 3-4 lines:
 - Clip count and BPM
 - Total Gemini token usage (sum `usage.totalTokens` across `reason-*` calls)
 
-Don't dump clip details — they're inspectable via `timeline-inspect-clip` and the plan thoughts blob is on the timeline resource. The per-call disk logs are at `${CLAUDE_PLUGIN_DATA}/cache/logs/`.
+Don't dump clip details — they're inspectable via `timeline-inspect-clip` and the plan thoughts blob is on the timeline resource. Use the returned `journalPath`, `planPath`, and `summaryLogPath` to inspect the files for this edit.

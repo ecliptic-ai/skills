@@ -53362,12 +53362,12 @@ var StdioServerTransport = class {
 };
 
 // index.ts
-import { existsSync as existsSync3, readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync2, readFileSync as readFileSync3 } from "node:fs";
 import { dirname as dirname7, resolve as resolve7 } from "node:path";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
 
 // src/bootstrap.ts
-import { existsSync, mkdirSync, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 // node_modules/is-plain-obj/index.js
@@ -60738,14 +60738,12 @@ async function hasCommand(cmd) {
     return false;
   }
 }
-async function run(cmd, args) {
-  await execa(cmd, args, { stdio: ["ignore", process.stderr, process.stderr] });
-}
 function fail(message) {
   console.error(`cadence: ${message}`);
   process.exit(1);
 }
 async function bootstrap() {
+  if (process.env.CADENCE_LAZY_SETUP === "1") return;
   if (!process.env.GEMINI_API_KEY?.trim()) {
     fail(
       "GEMINI_API_KEY is not set. Open /plugin \u2192 Installed \u2192 cadence \u2192 Configure options to set gemini_api_key, then /reload-plugins."
@@ -60756,28 +60754,20 @@ async function bootstrap() {
       fail(`'${cmd}' is required but not found on PATH. Install it and retry.`);
     }
   }
+  await ensureBeatEnvironment();
+}
+async function ensureBeatEnvironment() {
   const pythonBin = process.env.PYTHON_BIN;
   const beatsScript = process.env.BEATS_SCRIPT;
   const cacheDir2 = process.env.CACHE_DIR;
   if (!pythonBin || !beatsScript || !cacheDir2) return;
-  const venvRoot = dirname(dirname(pythonBin));
-  const pluginData = dirname(venvRoot);
-  const requirementsSrc = resolve(dirname(beatsScript), "requirements.txt");
-  const requirementsCached = resolve(pluginData, "requirements.txt");
-  const srcContents = readFileSync3(requirementsSrc, "utf8");
-  const cachedContents = existsSync(requirementsCached) ? readFileSync3(requirementsCached, "utf8") : null;
-  if (existsSync(pythonBin) && srcContents === cachedContents) return;
-  mkdirSync(pluginData, { recursive: true });
   mkdirSync(cacheDir2, { recursive: true });
-  console.error("cadence: bootstrapping Python venv (first run or requirements changed)\u2026");
-  try {
-    await run("python3", ["-m", "venv", venvRoot]);
-    await run(resolve(venvRoot, "bin/pip"), ["install", "--quiet", "-r", requirementsSrc]);
-    writeFileSync2(requirementsCached, srcContents);
-  } catch (e2) {
-    if (existsSync(requirementsCached)) rmSync(requirementsCached);
-    fail(`failed to install Python dependencies: ${e2 instanceof Error ? e2.message : String(e2)}`);
-  }
+  const setup = resolve(dirname(beatsScript), "setup_venv.py");
+  await execa("python3", [setup, pythonBin], {
+    stdin: "ignore",
+    stdout: process.stderr,
+    stderr: ["pipe", process.stderr]
+  });
 }
 
 // src/timeline.ts
@@ -61065,6 +61055,7 @@ var BEATS_SCRIPT = process.env.BEATS_SCRIPT || resolve2(__dirname, "../../python
 var PYTHON = process.env.PYTHON_BIN || resolve2(__dirname, "../../python/venv/bin/python3");
 var beatCache = /* @__PURE__ */ new Map();
 async function detectBeats(audioPath) {
+  if (process.env.CADENCE_LAZY_SETUP === "1") await ensureBeatEnvironment();
   const { stdout } = await execa(PYTHON, [BEATS_SCRIPT, audioPath]);
   const parsed = JSON.parse(stdout);
   const analysis = {
@@ -83615,10 +83606,10 @@ var CACHE_PATH = resolve4(CACHE_DIR, "gemini-files.json");
 var cachedClient = null;
 function client() {
   if (!cachedClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       throw new Error(
-        "Gemini API key is not configured. Open /plugin \u2192 Installed \u2192 cadence \u2192 Configure options to set gemini_api_key, then /reload-plugins."
+        "Cadence needs GEMINI_API_KEY for Gemini requests. In Codex, configure the key as described in the Cadence README. In Claude Code, set gemini_api_key in the plugin options and reload the plugin."
       );
     }
     cachedClient = new GoogleGenAI2({ apiKey });
@@ -83830,7 +83821,7 @@ var USE_MINIMAL_THINKING = ["gemini-3.6-flash", "gemini-3.5-flash-lite"].include
 
 // src/session.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
-import { existsSync as existsSync2, mkdirSync as mkdirSync2 } from "node:fs";
+import { existsSync, mkdirSync as mkdirSync2 } from "node:fs";
 import { writeFile as writeFile4 } from "node:fs/promises";
 import { dirname as dirname5, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
@@ -84001,7 +83992,7 @@ async function sendTurn(message, config2 = {}) {
   return next;
 }
 async function persistSession(session) {
-  if (!existsSync2(SESSION_DIR)) mkdirSync2(SESSION_DIR, { recursive: true });
+  if (!existsSync(SESSION_DIR)) mkdirSync2(SESSION_DIR, { recursive: true });
   const path10 = resolve5(SESSION_DIR, `${session.id}.json`);
   await writeFile4(
     path10,
@@ -84496,10 +84487,10 @@ async function loadPlanFromLog(logPath) {
   );
   return { ...result, segmentBounds: applied.segmentBounds };
 }
-async function withSessionEvidence(run2) {
+async function withSessionEvidence(run) {
   const session = getActiveSession();
   try {
-    return await run2(session);
+    return await run(session);
   } catch (error51) {
     throw evidenceError(error51, session.journalPath);
   }
@@ -84613,11 +84604,11 @@ function loadInstructions() {
     resolve7(here, "../../skills/make-montage/SKILL.md")
     // bundled: server/dist/index.js
   ];
-  const path10 = candidates.find(existsSync3);
+  const path10 = candidates.find(existsSync2);
   if (!path10) {
     throw new Error(`cadence: make-montage SKILL.md not found (looked in: ${candidates.join(", ")})`);
   }
-  return readFileSync4(path10, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+  return readFileSync3(path10, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 }
 var server = new McpServer(
   {

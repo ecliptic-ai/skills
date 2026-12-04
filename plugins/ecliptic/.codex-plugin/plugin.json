@@ -1,0 +1,30 @@
+{
+  "name": "ecliptic",
+  "description": "AI-powered beat-synced video editing using Gemini and FFmpeg",
+  "author": {
+    "name": "frontboat",
+    "email": "frontboat@proton.me",
+    "url": "https://x.com/frontboat"
+  },
+  "homepage": "https://github.com/ecliptic-ai/skills/tree/main/plugins/ecliptic",
+  "repository": "https://github.com/ecliptic-ai/skills",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "editing",
+    "ffmpeg",
+    "gemini",
+    "beat-sync"
+  ],
+  "version": "0.1.0",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Ecliptic",
+    "shortDescription": "Plan and render a music edit",
+    "developerName": "Ecliptic-AI",
+    "category": "Creativity",
+    "defaultPrompt": [
+      "Plan a music edit from my video and song, then render it."
+    ]
+  }
+}

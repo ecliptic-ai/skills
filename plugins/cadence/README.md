@@ -1,6 +1,6 @@
 # cadence
 
-AI-augmented video splicing framework. Sensors + shared timeline + renderer, packaged as a Claude Code plugin.
+AI-augmented video splicing framework. A shared timeline and FFmpeg renderer for Codex and Claude Code.
 
 ## What it does
 
@@ -10,13 +10,16 @@ Given a video and an audio track, cadence produces a beat-synced montage. The fr
 
 ```
 cadence/
-├── .claude-plugin/plugin.json   # plugin manifest + userConfig
-├── .mcp.json                    # MCP server config (injects env vars)
+├── plugin.json, mcp.json        # portable plugin and stdio command
+├── .codex-plugin/plugin.json    # Codex metadata and Gemini env forwarding
+├── .claude-plugin/plugin.json   # Claude Code manifest and plugin options
+├── .mcp.json                    # Claude Code MCP configuration
 ├── skills/make-montage/         # /cadence:make-montage workflow
 └── server/                      # the bundled MCP server
     ├── src/                     # TypeScript source
-    │   └── bootstrap.ts         # prereq + venv setup on startup
-    ├── index.ts                 # entry
+    │   └── bootstrap.ts         # runtime and beat detector setup
+    ├── codex.mjs                # launches the bundle with Codex data paths
+    ├── index.ts                 # MCP entry point
     ├── package.json
     └── python/                  # Python sidecars (librosa)
         ├── beats.py
@@ -43,37 +46,35 @@ python3 -m venv python/venv && python/venv/bin/pip install -r python/requirement
 GEMINI_API_KEY=... bun run dev
 ```
 
-Server runs at `http://localhost:3000/mcp`. Add to Claude Code:
+The server speaks MCP over stdio. Use the plugin install below to run the bundled server in your editor.
 
-```bash
-claude mcp add --transport http cadence http://localhost:3000/mcp
+## Install in Codex
+
+From the repository root, register this checkout and install Cadence.
+
+```sh
+codex plugin marketplace add "$PWD"
+codex plugin add cadence@skills
 ```
 
-## Plugin install
+Start Codex with `GEMINI_API_KEY` exported. The plugin forwards it to the server along with the optional `GEMINI_MODEL` override. In a fresh thread, select `$cadence:make-montage` and provide the video, audio, and desired output path.
 
-```bash
-# Add the marketplace once
+Metadata, timeline editing, and rendering work without a Gemini key. The first `audio-detect-beats` call installs librosa in the plugin's persistent data directory. The session journal and editable plans are under that directory's `cache/` folder. Use the absolute paths in tool results to open them.
+
+## Install in Claude Code
+
+```sh
 claude plugin marketplace add ecliptic-ai/skills
-
-# Install
 claude plugin install cadence@skills
-# → prompted for Gemini API key (stored in keychain; if deferred, set via
-#   /plugin → Installed → cadence → Configure options)
-# → MCP server bootstraps on first spawn: verifies python3/ffmpeg/ffprobe,
-#   creates a Python venv + installs librosa to ${CLAUDE_PLUGIN_DATA}/venv
-# → tools available
 ```
 
-Then: `/cadence:make-montage <video> <audio>` runs the full pipeline as a skill, or have Claude call individual tools.
+Set `gemini_api_key` in Cadence's plugin options. Claude prepares the beat detector on startup. Run `/cadence:make-montage <video> <audio>` to start an edit.
 
 ## Prerequisites
 
-The plugin needs these on the host system (cannot be bundled):
-
-- Python 3.11+ (the venv and librosa install into `${CLAUDE_PLUGIN_DATA}`, but need a base interpreter)
-- ffmpeg + ffprobe
-
-The server's bootstrap step detects missing prereqs on startup and exits with a clear message. The bootstrap also re-runs `pip install` whenever `requirements.txt` changes, so plugin updates that bump Python deps apply automatically.
+- Node.js 22 or later to run the bundled server
+- FFmpeg and ffprobe for inspecting and rendering media
+- Python 3.11 or later with venv and pip for beat detection, plus network access for the first dependency install
 
 ## Framework principles
 
