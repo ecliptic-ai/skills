@@ -86,7 +86,7 @@ server.registerTool(
   "session-begin",
   {
     description:
-      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
+      "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Replaces the prior session after the new warm-up succeeds. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
     inputSchema: {
       videoPath: z.string().describe("Absolute path to the video source"),
       audioPath: z.string().describe("Absolute path to the audio source"),
@@ -259,7 +259,7 @@ server.registerTool(
   "gemini-purge-orphans",
   {
     description:
-      "Delete every file in the Gemini Files API that is NOT referenced by our local disk cache. Use dryRun: true first to preview.",
+      "Preview files under this API key that are absent from this server's upload cache. Set dryRun to false to delete them. Deletion requires a readable, valid, nonempty cache. Files uploaded by other clients may be included.",
     inputSchema: {
       dryRun: z
         .boolean()
@@ -460,7 +460,7 @@ server.registerTool(
   "timeline-load-plan",
   {
     description:
-      "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Validates finite seconds-based fields and timeline geometry before replacing clips and audio. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
+      "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Checks that all clips share one video source, the selected audio covers the segment, and clip geometry is valid before replacing the timeline. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
     inputSchema: {
       logPath: z.string().describe("Absolute path to an edited proposal JSON or legacy plan-edit log"),
     },

@@ -7735,10 +7735,10 @@ var require_retry3 = __commonJS({
       if (!await shouldRetryFn(err2)) {
         return { shouldRetry: false, config: err2.config };
       }
-      const delay2 = getNextRetryDelay(config2);
+      const delay3 = getNextRetryDelay(config2);
       err2.config.retryConfig.currentRetryAttempt += 1;
-      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay2) : new Promise((resolve8) => {
-        setTimeout(resolve8, delay2);
+      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay3) : new Promise((resolve8) => {
+        setTimeout(resolve8, delay3);
       });
       if (config2.onRetryAttempt) {
         await config2.onRetryAttempt(err2);
@@ -15429,7 +15429,7 @@ var require_gaxios = __commonJS({
     var retry_js_1 = require_retry3();
     var stream_1 = __require("stream");
     var interceptor_js_1 = require_interceptor();
-    var randomUUID4 = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
+    var randomUUID5 = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
     var HTTP_STATUS_NO_CONTENT = 204;
     var Gaxios = class {
       agentCache = /* @__PURE__ */ new Map();
@@ -15702,7 +15702,7 @@ var require_gaxios = __commonJS({
          */
         ["Blob", "File", "FormData"].includes(opts.data?.constructor?.name || "");
         if (opts.multipart?.length) {
-          const boundary = await randomUUID4();
+          const boundary = await randomUUID5();
           preparedHeaders.set("content-type", `multipart/related; boundary=${boundary}`);
           opts.body = stream_1.Readable.from(this.getMultipartRequest(opts.multipart, boundary));
         } else if (shouldDirectlyPassData) {
@@ -16291,7 +16291,7 @@ var require_bignumber = __commonJS({
             return arr.reverse();
           }
           return function(str, baseIn, baseOut, sign, callerIsToString) {
-            var alphabet, d, e2, k, r2, x2, xc, y, i3 = str.indexOf("."), dp = DECIMAL_PLACES, rm = ROUNDING_MODE;
+            var alphabet, d, e2, k, r2, x2, xc, y, i3 = str.indexOf("."), dp = DECIMAL_PLACES, rm2 = ROUNDING_MODE;
             if (i3 >= 0) {
               k = POW_PRECISION;
               POW_PRECISION = 0;
@@ -16317,7 +16317,7 @@ var require_bignumber = __commonJS({
               x2.c = xc;
               x2.e = e2;
               x2.s = sign;
-              x2 = div(x2, y, dp, rm, baseOut);
+              x2 = div(x2, y, dp, rm2, baseOut);
               xc = x2.c;
               r2 = x2.r;
               e2 = x2.e;
@@ -16326,7 +16326,7 @@ var require_bignumber = __commonJS({
             i3 = xc[d];
             k = baseOut / 2;
             r2 = r2 || d < 0 || xc[d + 1] != null;
-            r2 = rm < 4 ? (i3 != null || r2) && (rm == 0 || rm == (x2.s < 0 ? 3 : 2)) : i3 > k || i3 == k && (rm == 4 || r2 || rm == 6 && xc[d - 1] & 1 || rm == (x2.s < 0 ? 8 : 7));
+            r2 = rm2 < 4 ? (i3 != null || r2) && (rm2 == 0 || rm2 == (x2.s < 0 ? 3 : 2)) : i3 > k || i3 == k && (rm2 == 4 || r2 || rm2 == 6 && xc[d - 1] & 1 || rm2 == (x2.s < 0 ? 8 : 7));
             if (d < 1 || !xc[0]) {
               str = r2 ? toFixedPoint(alphabet.charAt(1), -dp, alphabet.charAt(0)) : alphabet.charAt(0);
             } else {
@@ -16384,7 +16384,7 @@ var require_bignumber = __commonJS({
             }
             for (; !a2[0] && a2.length > 1; a2.splice(0, 1)) ;
           }
-          return function(x2, y, dp, rm, base) {
+          return function(x2, y, dp, rm2, base) {
             var cmp, e2, i3, more, n2, prod, prodL, q, qc, rem, remL, rem0, xi, xL, yc0, yL, yz, s2 = x2.s == y.s ? 1 : -1, xc = x2.c, yc = y.c;
             if (!xc || !xc[0] || !yc || !yc[0]) {
               return new BigNumber2(
@@ -16481,7 +16481,7 @@ var require_bignumber = __commonJS({
             }
             if (base == BASE) {
               for (i3 = 1, s2 = qc[0]; s2 >= 10; s2 /= 10, i3++) ;
-              round(q, dp + (q.e = i3 + e2 * LOG_BASE - 1) + 1, rm, more);
+              round(q, dp + (q.e = i3 + e2 * LOG_BASE - 1) + 1, rm2, more);
             } else {
               q.e = e2;
               q.r = +more;
@@ -16489,10 +16489,10 @@ var require_bignumber = __commonJS({
             return q;
           };
         })();
-        function format2(n2, i3, rm, id) {
+        function format2(n2, i3, rm2, id) {
           var c0, e2, ne, len, str;
-          if (rm == null) rm = ROUNDING_MODE;
-          else intCheck(rm, 0, 8);
+          if (rm2 == null) rm2 = ROUNDING_MODE;
+          else intCheck(rm2, 0, 8);
           if (!n2.c) return n2.toString();
           c0 = n2.c[0];
           ne = n2.e;
@@ -16500,7 +16500,7 @@ var require_bignumber = __commonJS({
             str = coeffToString(n2.c);
             str = id == 1 || id == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str, ne) : toFixedPoint(str, ne, "0");
           } else {
-            n2 = round(new BigNumber2(n2), i3, rm);
+            n2 = round(new BigNumber2(n2), i3, rm2);
             e2 = n2.e;
             str = coeffToString(n2.c);
             len = str.length;
@@ -16573,7 +16573,7 @@ var require_bignumber = __commonJS({
             x2.c = x2.e = null;
           };
         })();
-        function round(x2, sd, rm, r2) {
+        function round(x2, sd, rm2, r2) {
           var d, i3, j, k, n2, ni, rd, xc = x2.c, pows10 = POWS_TEN;
           if (xc) {
             out: {
@@ -16608,8 +16608,8 @@ var require_bignumber = __commonJS({
               // The expression  n % pows10[d - j - 1]  returns all digits of n to the right
               // of the digit at j, e.g. if n is 908714 and j is 2, the expression gives 714.
               xc[ni + 1] != null || (j < 0 ? n2 : n2 % pows10[d - j - 1]);
-              r2 = rm < 4 ? (rd || r2) && (rm == 0 || rm == (x2.s < 0 ? 3 : 2)) : rd > 5 || rd == 5 && (rm == 4 || r2 || rm == 6 && // Check whether the digit to the left of the rounding digit is odd.
-              (i3 > 0 ? j > 0 ? n2 / pows10[d - j] : 0 : xc[ni - 1]) % 10 & 1 || rm == (x2.s < 0 ? 8 : 7));
+              r2 = rm2 < 4 ? (rd || r2) && (rm2 == 0 || rm2 == (x2.s < 0 ? 3 : 2)) : rd > 5 || rd == 5 && (rm2 == 4 || r2 || rm2 == 6 && // Check whether the digit to the left of the rounding digit is odd.
+              (i3 > 0 ? j > 0 ? n2 / pows10[d - j] : 0 : xc[ni - 1]) % 10 & 1 || rm2 == (x2.s < 0 ? 8 : 7));
               if (sd < 1 || !xc[0]) {
                 xc.length = 0;
                 if (r2) {
@@ -16674,13 +16674,13 @@ var require_bignumber = __commonJS({
         P.comparedTo = function(y, b) {
           return compare(this, new BigNumber2(y, b));
         };
-        P.decimalPlaces = P.dp = function(dp, rm) {
+        P.decimalPlaces = P.dp = function(dp, rm2) {
           var c3, n2, v, x2 = this;
           if (dp != null) {
             intCheck(dp, 0, MAX);
-            if (rm == null) rm = ROUNDING_MODE;
-            else intCheck(rm, 0, 8);
-            return round(new BigNumber2(x2), dp + x2.e + 1, rm);
+            if (rm2 == null) rm2 = ROUNDING_MODE;
+            else intCheck(rm2, 0, 8);
+            return round(new BigNumber2(x2), dp + x2.e + 1, rm2);
           }
           if (!(c3 = x2.c)) return null;
           n2 = ((v = c3.length - 1) - bitFloor(this.e / LOG_BASE)) * LOG_BASE;
@@ -16763,11 +16763,11 @@ var require_bignumber = __commonJS({
           if (nIsNeg) y = ONE.div(y);
           return m2 ? y.mod(m2) : k ? round(y, POW_PRECISION, ROUNDING_MODE, more) : y;
         };
-        P.integerValue = function(rm) {
+        P.integerValue = function(rm2) {
           var n2 = new BigNumber2(this);
-          if (rm == null) rm = ROUNDING_MODE;
-          else intCheck(rm, 0, 8);
-          return round(n2, n2.e + 1, rm);
+          if (rm2 == null) rm2 = ROUNDING_MODE;
+          else intCheck(rm2, 0, 8);
+          return round(n2, n2.e + 1, rm2);
         };
         P.isEqualTo = P.eq = function(y, b) {
           return compare(this, new BigNumber2(y, b)) === 0;
@@ -16994,13 +16994,13 @@ var require_bignumber = __commonJS({
           }
           return normalise(y, xc, ye);
         };
-        P.precision = P.sd = function(sd, rm) {
+        P.precision = P.sd = function(sd, rm2) {
           var c3, n2, v, x2 = this;
           if (sd != null && sd !== !!sd) {
             intCheck(sd, 1, MAX);
-            if (rm == null) rm = ROUNDING_MODE;
-            else intCheck(rm, 0, 8);
-            return round(new BigNumber2(x2), sd, rm);
+            if (rm2 == null) rm2 = ROUNDING_MODE;
+            else intCheck(rm2, 0, 8);
+            return round(new BigNumber2(x2), sd, rm2);
           }
           if (!(c3 = x2.c)) return null;
           v = c3.length - 1;
@@ -17070,36 +17070,36 @@ var require_bignumber = __commonJS({
           }
           return round(r2, r2.e + DECIMAL_PLACES + 1, ROUNDING_MODE, m2);
         };
-        P.toExponential = function(dp, rm) {
+        P.toExponential = function(dp, rm2) {
           if (dp != null) {
             intCheck(dp, 0, MAX);
             dp++;
           }
-          return format2(this, dp, rm, 1);
+          return format2(this, dp, rm2, 1);
         };
-        P.toFixed = function(dp, rm) {
+        P.toFixed = function(dp, rm2) {
           if (dp != null) {
             intCheck(dp, 0, MAX);
             dp = dp + this.e + 1;
           }
-          return format2(this, dp, rm);
+          return format2(this, dp, rm2);
         };
-        P.toFormat = function(dp, rm, format3) {
+        P.toFormat = function(dp, rm2, format3) {
           var str, x2 = this;
           if (format3 == null) {
-            if (dp != null && rm && typeof rm == "object") {
-              format3 = rm;
-              rm = null;
+            if (dp != null && rm2 && typeof rm2 == "object") {
+              format3 = rm2;
+              rm2 = null;
             } else if (dp && typeof dp == "object") {
               format3 = dp;
-              dp = rm = null;
+              dp = rm2 = null;
             } else {
               format3 = FORMAT;
             }
           } else if (typeof format3 != "object") {
             throw Error(bignumberError + "Argument not an object: " + format3);
           }
-          str = x2.toFixed(dp, rm);
+          str = x2.toFixed(dp, rm2);
           if (x2.c) {
             var i3, arr = str.split("."), g1 = +format3.groupSize, g2 = +format3.secondaryGroupSize, groupSeparator = format3.groupSeparator || "", intPart = arr[0], fractionPart = arr[1], isNeg = x2.s < 0, intDigits = isNeg ? intPart.slice(1) : intPart, len = intDigits.length;
             if (g2) {
@@ -17167,9 +17167,9 @@ var require_bignumber = __commonJS({
         P.toNumber = function() {
           return +valueOf(this);
         };
-        P.toPrecision = function(sd, rm) {
+        P.toPrecision = function(sd, rm2) {
           if (sd != null) intCheck(sd, 1, MAX);
-          return format2(this, sd, rm, 2);
+          return format2(this, sd, rm2, 2);
         };
         P.toString = function(b) {
           var str, n2 = this, s2 = n2.s, e2 = n2.e;
@@ -61087,16 +61087,51 @@ function nearestBeat(beats, t2) {
   return best;
 }
 async function getDuration(audioPath) {
-  const { stdout } = await execa("ffprobe", [
+  const probe = await execa("ffprobe", [
     "-v",
     "error",
+    "-select_streams",
+    "a:0",
     "-show_entries",
-    "format=duration",
+    "stream=duration:stream_tags=DURATION:format=duration,nb_streams",
     "-of",
-    "default=noprint_wrappers=1:nokey=1",
+    "json",
     audioPath
-  ]);
-  return parseFloat(stdout.trim());
+  ], { reject: false });
+  if (probe.failed) throw new Error(`Cannot probe audio file ${audioPath}: ${probe.stderr || probe.shortMessage}`);
+  const { streams, format: format2 } = JSON.parse(probe.stdout);
+  if (!streams?.length) throw new Error(`No audio stream in ${audioPath}`);
+  const durationS = Number(streams[0].duration ?? (format2?.nb_streams === 1 ? format2.duration : void 0));
+  if (Number.isFinite(durationS) && durationS > 0) return durationS;
+  const tagged = /^(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(streams[0].tags?.DURATION ?? "");
+  if (tagged) {
+    const seconds = Number(tagged[1]) * 3600 + Number(tagged[2]) * 60 + Number(tagged[3]);
+    if (seconds > 0 && Number.isFinite(seconds)) return seconds;
+  }
+  const packets = execa("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    "a:0",
+    "-show_entries",
+    "packet=pts_time,duration_time",
+    "-of",
+    "csv=p=0",
+    audioPath
+  ], { buffer: false });
+  let firstS = Infinity;
+  let endS = -Infinity;
+  for await (const line of packets) {
+    const [pts, duration3] = line.split(",");
+    const ptsS = Number.parseFloat(pts);
+    const packetDurationS = Number.parseFloat(duration3);
+    if (!Number.isFinite(ptsS)) continue;
+    firstS = Math.min(firstS, ptsS);
+    endS = Math.max(endS, ptsS + (Number.isFinite(packetDurationS) ? packetDurationS : 0));
+  }
+  await packets;
+  if (endS > firstS) return endS - firstS;
+  throw new Error(`Cannot determine audio stream duration for ${audioPath}`);
 }
 
 // src/sensors/video.ts
@@ -61128,74 +61163,13 @@ async function getMetadata(videoPath) {
 import { mkdir as mkdir3, readFile as readFile2, writeFile as writeFile5 } from "node:fs/promises";
 import { dirname as dirname6, resolve as resolve6 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-import { randomUUID as randomUUID3 } from "node:crypto";
-
-// src/artifacts.ts
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { dirname as dirname3, resolve as resolve3 } from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var cacheDir = process.env.CACHE_DIR || resolve3(dirname3(fileURLToPath4(import.meta.url)), "../.mcp-cache");
-var queues = /* @__PURE__ */ new Map();
-function journalPathFor(sessionId) {
-  return resolve3(cacheDir, "sessions", `${sessionId}-gemini.jsonl`);
-}
-async function append(path10, record2) {
-  const line = JSON.stringify(record2) + "\n";
-  const next = (queues.get(path10) ?? Promise.resolve()).then(async () => {
-    await mkdir(dirname3(path10), { recursive: true });
-    await appendFile(path10, line, "utf8");
-  });
-  queues.set(path10, next);
-  try {
-    await next;
-  } finally {
-    if (queues.get(path10) === next) queues.delete(path10);
-  }
-}
-function evidenceError(error51, path10) {
-  return new Error(`${error51 instanceof Error ? error51.message : String(error51)} (Gemini journal: ${path10})`, { cause: error51 });
-}
-async function journalInference(path10, api, label, request, invoke) {
-  const callId = randomUUID();
-  const base = { callId, api, label };
-  await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "request", request });
-  let response;
-  try {
-    response = await invoke(request);
-  } catch (error51) {
-    const e2 = error51;
-    await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "error", error: {
-      name: e2?.name,
-      message: e2?.message ?? String(error51),
-      status: e2?.status,
-      code: e2?.code
-    } });
-    throw evidenceError(error51, path10);
-  }
-  await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "response", response });
-  return response;
-}
-function parseEvidenceJson(text, path10) {
-  try {
-    return JSON.parse(text);
-  } catch (error51) {
-    throw evidenceError(error51, path10);
-  }
-}
-async function saveProposal(sessionId, plan) {
-  const path10 = resolve3(cacheDir, "plans", `${sessionId}-${randomUUID()}.json`);
-  await mkdir(dirname3(path10), { recursive: true });
-  await writeFile(path10, JSON.stringify(plan, null, 2), { flag: "wx" });
-  return path10;
-}
 
 // node_modules/@google/genai/dist/node/index.mjs
 var import_p_retry = __toESM(require_p_retry(), 1);
 var import_google_auth_library = __toESM(require_src5(), 1);
 import { createWriteStream as createWriteStream2 } from "fs";
 import * as fs3 from "fs/promises";
-import { writeFile as writeFile2 } from "fs/promises";
+import { writeFile } from "fs/promises";
 import { Readable as Readable5 } from "node:stream";
 import { finished as finished7 } from "node:stream/promises";
 
@@ -77669,8 +77643,8 @@ function retryIntervalFromResponse(res) {
   }
   return 0;
 }
-async function delay(delay2) {
-  return new Promise((resolve8) => setTimeout(resolve8, delay2));
+async function delay(delay3) {
+  return new Promise((resolve8) => setTimeout(resolve8, delay3));
 }
 var gt = typeof globalThis === "undefined" ? null : globalThis;
 var webWorkerLike = typeof gt === "object" && gt != null && "importScripts" in gt && typeof gt["importScripts"] === "function";
@@ -81244,7 +81218,7 @@ var NodeDownloader = class {
         await finished7(writer);
       } else {
         try {
-          await writeFile2(params.downloadPath, response, {
+          await writeFile(params.downloadPath, response, {
             encoding: "base64"
           });
         } catch (error51) {
@@ -83531,8 +83505,108 @@ function getApiKeyFromEnv() {
   return envGoogleApiKey || envGeminiApiKey || void 0;
 }
 
+// src/sensors/reason.ts
+import { randomUUID as randomUUID4 } from "node:crypto";
+
+// src/artifacts.ts
+import { appendFile, mkdir, writeFile as writeFile2 } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { dirname as dirname3, resolve as resolve3 } from "node:path";
+import { setTimeout as delay2 } from "node:timers/promises";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
+var cacheDir = process.env.CACHE_DIR || resolve3(dirname3(fileURLToPath4(import.meta.url)), "../.mcp-cache");
+var queues = /* @__PURE__ */ new Map();
+function journalPathFor(sessionId) {
+  return resolve3(cacheDir, "sessions", `${sessionId}-gemini.jsonl`);
+}
+async function append(path10, record2) {
+  const line = JSON.stringify(record2) + "\n";
+  const next = (queues.get(path10) ?? Promise.resolve()).then(async () => {
+    await mkdir(dirname3(path10), { recursive: true });
+    await appendFile(path10, line, "utf8");
+  });
+  queues.set(path10, next);
+  try {
+    await next;
+  } finally {
+    if (queues.get(path10) === next) queues.delete(path10);
+  }
+}
+function evidenceError(error51, path10) {
+  return new Error(`${error51 instanceof Error ? error51.message : String(error51)} (Gemini journal: ${path10})`, { cause: error51 });
+}
+function isTransient(error51) {
+  if (error51?.status !== void 0) {
+    return [408, 409, 429].includes(error51.status) || error51.status >= 500 && error51.status < 600;
+  }
+  return error51?.name === "APIConnectionTimeoutError" || error51?.name === "APIConnectionError" && error51.cause?.name === "ConnectionError";
+}
+function retryDelayMs(error51, attempt) {
+  const milliseconds = error51.headers?.get("retry-after-ms")?.trim();
+  if (milliseconds && /^\d+(\.\d+)?$/.test(milliseconds)) return Number(milliseconds);
+  const retryAfter = error51.headers?.get("retry-after")?.trim();
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (seconds >= 0) return seconds * 1e3;
+    if (Number.isNaN(seconds)) {
+      const timestamp = Date.parse(retryAfter);
+      if (Number.isFinite(timestamp)) return Math.max(0, timestamp - Date.now());
+    }
+  }
+  return 500 * 2 ** (attempt - 1) * (1 - Math.random() * 0.25);
+}
+async function journalInference(path10, api, label, request, invoke) {
+  const callId = randomUUID();
+  const maxAttempts = api === "interactions.create" ? 5 : 1;
+  for (let attempt = 1; ; attempt++) {
+    const base = { callId, attempt, api, label };
+    await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "request", request });
+    let response;
+    try {
+      response = await invoke(request);
+    } catch (error51) {
+      const e2 = error51;
+      const failure = {
+        name: e2?.name?.slice(0, 128),
+        message: (e2?.message ?? String(error51)).slice(0, 1024),
+        status: e2?.status,
+        code: typeof e2?.code === "string" ? e2.code.slice(0, 128) : e2?.code
+      };
+      await append(path10, {
+        ...base,
+        timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+        kind: "error",
+        error: failure
+      });
+      const waitMs = attempt < maxAttempts && isTransient(e2) ? retryDelayMs(e2, attempt) : void 0;
+      if (waitMs === void 0 || waitMs > 8e3) {
+        const status = failure.status === void 0 ? "" : `HTTP ${failure.status}, `;
+        throw new Error(`${failure.message} (${status}Gemini journal: ${path10})`, { cause: error51 });
+      }
+      await delay2(waitMs);
+      continue;
+    }
+    await append(path10, { ...base, timestamp: (/* @__PURE__ */ new Date()).toISOString(), kind: "response", response });
+    return response;
+  }
+}
+function parseEvidenceJson(text, path10) {
+  try {
+    return JSON.parse(text);
+  } catch (error51) {
+    throw evidenceError(error51, path10);
+  }
+}
+async function saveProposal(sessionId, plan) {
+  const path10 = resolve3(cacheDir, "plans", `${sessionId}-${randomUUID()}.json`);
+  await mkdir(dirname3(path10), { recursive: true });
+  await writeFile2(path10, JSON.stringify(plan, null, 2), { flag: "wx" });
+  return path10;
+}
+
 // src/files.ts
-import { readFile, stat as stat3, mkdir as mkdir2, writeFile as writeFile3, readFile as readFileRaw } from "node:fs/promises";
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { readFile, stat as stat3, mkdir as mkdir2, rename, rm, writeFile as writeFile3 } from "node:fs/promises";
 import { basename as basename3, dirname as dirname4, resolve as resolve4 } from "node:path";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 var __dirname2 = dirname4(fileURLToPath5(import.meta.url));
@@ -83582,33 +83656,61 @@ function detectMimeType(path10, kind) {
   }
   return found;
 }
-var cacheLoad = null;
-function loadCache() {
-  cacheLoad ??= (async () => {
-    try {
-      return JSON.parse(await readFileRaw(CACHE_PATH, "utf8"));
-    } catch {
-      return {};
+var cacheEntrySchema = external_exports.object({
+  name: external_exports.string().regex(/^files\/[^\s/]+$/),
+  uri: external_exports.string().min(1),
+  mimeType: external_exports.string().min(1),
+  sourcePath: external_exports.string().min(1),
+  sourceSize: external_exports.number().int().nonnegative(),
+  sourceMtimeMs: external_exports.number(),
+  uploadedAtMs: external_exports.number()
+});
+var cacheSchema = external_exports.record(external_exports.string(), cacheEntrySchema);
+async function loadCache() {
+  try {
+    const cache = cacheSchema.parse(JSON.parse(await readFile(CACHE_PATH, "utf8")));
+    if (Object.entries(cache).some(([path10, entry]) => path10 !== entry.sourcePath)) {
+      throw new Error("Source paths do not match their entries");
     }
-  })();
-  return cacheLoad;
+    return cache;
+  } catch (error51) {
+    if (error51.code === "ENOENT") return null;
+    throw new Error(`Cannot read Gemini upload cache at ${CACHE_PATH}: ${error51 instanceof Error ? error51.message : String(error51)}`, { cause: error51 });
+  }
 }
 var saveChain = Promise.resolve();
-function saveCache(cache) {
+function updateCache(edit) {
   const next = saveChain.then(async () => {
-    await mkdir2(dirname4(CACHE_PATH), { recursive: true });
-    await writeFile3(CACHE_PATH, JSON.stringify(cache, null, 2));
+    const cache = edit(await loadCache());
+    if (!cache) return;
+    await mkdir2(CACHE_DIR, { recursive: true });
+    const temp = `${CACHE_PATH}.${randomUUID2()}.tmp`;
+    try {
+      await writeFile3(temp, JSON.stringify(cache, null, 2), { flag: "wx", mode: 384 });
+      await rename(temp, CACHE_PATH);
+    } finally {
+      await rm(temp, { force: true });
+    }
   });
   saveChain = next.catch(() => {
   });
   return next;
 }
+var uploadsInProgress = 0;
 async function uploadAndWait(path10, mimeType) {
+  uploadsInProgress++;
+  try {
+    return await uploadFile(path10, mimeType);
+  } finally {
+    uploadsInProgress--;
+  }
+}
+async function uploadFile(path10, mimeType) {
   const ai = client();
   const absPath = resolve4(path10);
   const st = await stat3(absPath);
   const cache = await loadCache();
-  const cached2 = cache[absPath];
+  const cached2 = cache?.[absPath];
   if (cached2 && cached2.sourceSize === st.size && cached2.sourceMtimeMs === st.mtimeMs) {
     try {
       const remote = await ai.files.get({ name: cached2.name });
@@ -83645,14 +83747,19 @@ async function uploadAndWait(path10, mimeType) {
     uri: file2.uri,
     mimeType: file2.mimeType
   };
-  cache[absPath] = {
+  const entry = cacheEntrySchema.parse({
     ...result,
     sourcePath: absPath,
     sourceSize: st.size,
     sourceMtimeMs: st.mtimeMs,
     uploadedAtMs: Date.now()
-  };
-  await saveCache(cache);
+  });
+  await updateCache((current) => {
+    if (current === null && cache !== null) {
+      throw new Error(`Gemini upload cache disappeared during upload: ${CACHE_PATH}`);
+    }
+    return { ...current, [absPath]: entry };
+  });
   return result;
 }
 async function listUploadedFiles() {
@@ -83676,20 +83783,30 @@ async function listUploadedFiles() {
 async function deleteUploadedFile(fileId) {
   const ai = client();
   await ai.files.delete({ name: fileId });
-  const cache = await loadCache();
-  let mutated = false;
-  for (const [path10, entry] of Object.entries(cache)) {
-    if (entry.name === fileId) {
-      delete cache[path10];
-      mutated = true;
-    }
+  try {
+    await updateCache((cache) => {
+      if (!cache) return null;
+      const entries = Object.entries(cache);
+      const keep = entries.filter(([, entry]) => entry.name !== fileId);
+      return keep.length === entries.length ? null : Object.fromEntries(keep);
+    });
+  } catch (error51) {
+    throw new Error(`Deleted ${fileId}, but could not update the Gemini upload cache at ${CACHE_PATH}`, { cause: error51 });
   }
-  if (mutated) await saveCache(cache);
 }
 async function purgeOrphans(dryRun) {
-  const cache = await loadCache();
-  const cachedIds = new Set(Object.values(cache).map((e2) => e2.name));
   const all = await listUploadedFiles();
+  if (!dryRun && uploadsInProgress > 0) {
+    throw new Error("Wait for active Gemini uploads to finish before purging.");
+  }
+  const cache = await loadCache();
+  if (cache === null) {
+    throw new Error(`Missing Gemini upload cache at ${CACHE_PATH}. Use gemini-list-files to inspect remote files.`);
+  }
+  const cachedIds = new Set(Object.values(cache).map((e2) => e2.name));
+  if (!dryRun && cachedIds.size === 0) {
+    throw new Error("The Gemini upload cache is empty. Use gemini-delete-file for individual files.");
+  }
   const kept = [];
   const orphans = [];
   for (const f3 of all) {
@@ -83707,8 +83824,12 @@ async function purgeOrphans(dryRun) {
   return { kept, orphans, deleted };
 }
 
+// src/model.ts
+var GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+var USE_MINIMAL_THINKING = ["gemini-3.6-flash", "gemini-3.5-flash-lite"].includes(GEMINI_MODEL.replace(/^models\//, ""));
+
 // src/session.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
+import { randomUUID as randomUUID3 } from "node:crypto";
 import { existsSync as existsSync2, mkdirSync as mkdirSync2 } from "node:fs";
 import { writeFile as writeFile4 } from "node:fs/promises";
 import { dirname as dirname5, resolve as resolve5 } from "node:path";
@@ -83716,20 +83837,28 @@ import { fileURLToPath as fileURLToPath6 } from "node:url";
 var __dirname3 = dirname5(fileURLToPath6(import.meta.url));
 var CACHE_DIR2 = process.env.CACHE_DIR || resolve5(__dirname3, "../.mcp-cache");
 var SESSION_DIR = resolve5(CACHE_DIR2, "sessions");
-var GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 var active = null;
 var turnLock = Promise.resolve();
-async function beginSession(project) {
-  if (active) await endSession();
+var sessionChange = Promise.resolve();
+function queueSessionChange(change) {
+  const next = sessionChange.then(change);
+  sessionChange = next.catch(() => {
+  });
+  return next;
+}
+function beginSession(project) {
+  return queueSessionChange(() => openSession(project));
+}
+async function openSession(project) {
   const videoMime = detectMimeType(project.videoPath, "video");
   const audioMime = detectMimeType(project.audioPath, "audio");
   const [video, audio] = await Promise.all([
     uploadAndWait(project.videoPath, videoMime),
     uploadAndWait(project.audioPath, audioMime)
   ]);
-  const id = `session-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}-${randomUUID2()}`;
+  const id = `session-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}-${randomUUID3()}`;
   const journalPath = journalPathFor(id);
-  const warm = await journalInference(journalPath, "interactions.create", "warmup", {
+  const warm = await completedInteraction(journalPath, "warmup", {
     model: GEMINI_MODEL,
     input: [
       {
@@ -83742,12 +83871,9 @@ async function beginSession(project) {
       { type: "text", text: "These are the project's video and audio sources. Reply: ready." }
     ],
     system_instruction: buildSystemInstruction(project),
-    generation_config: { thinking_level: "minimal", max_output_tokens: 16 }
-  }, (request) => client().interactions.create(request));
-  if (!warm.id) {
-    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain. Gemini journal: " + journalPath);
-  }
-  active = {
+    generation_config: USE_MINIMAL_THINKING ? { thinking_level: "minimal", max_output_tokens: 16 } : { thinking_level: "low" }
+  });
+  const session = {
     id,
     journalPath,
     project,
@@ -83757,21 +83883,30 @@ async function beginSession(project) {
     artifacts: {},
     createdAt: Date.now()
   };
-  await persistSession(active);
-  return active;
+  await persistSession(session);
+  void replaceActiveSession(session);
+  return session;
 }
-async function endSession() {
-  if (!active) return { closedSessionId: null };
-  const closed = active.id;
-  if (active.lastInteractionId) {
+async function replaceActiveSession(next) {
+  const previous = active;
+  const pendingTurns = turnLock;
+  active = next;
+  turnLock = Promise.resolve();
+  if (!previous) return;
+  await pendingTurns;
+  if (previous.lastInteractionId) {
     try {
-      await client().interactions.delete(active.lastInteractionId);
+      await client().interactions.delete(previous.lastInteractionId);
     } catch {
     }
   }
-  active = null;
-  turnLock = Promise.resolve();
-  return { closedSessionId: closed };
+}
+function endSession() {
+  return queueSessionChange(async () => {
+    const closedSessionId = active?.id ?? null;
+    await replaceActiveSession(null);
+    return { closedSessionId };
+  });
 }
 function getActiveSession() {
   if (!active) {
@@ -83798,14 +83933,32 @@ function sessionStatus() {
     createdAt: new Date(active.createdAt).toISOString()
   };
 }
+async function completedInteraction(journalPath, label, request) {
+  const result = await journalInference(
+    journalPath,
+    "interactions.create",
+    label,
+    request,
+    (params) => client().interactions.create(params, { maxRetries: 0 })
+  );
+  const operation = label === "warmup" ? "session warm-up" : "session turn";
+  if (result.status !== "completed") {
+    const diagnostic = result.errors?.[0]?.message?.slice(0, 200);
+    const status = String(result.status ?? "missing").slice(0, 64);
+    throw new Error(`Interactions API returned status ${status} on ${operation}${diagnostic ? ` (${diagnostic})` : ""}. Gemini journal: ${journalPath}`);
+  }
+  if (typeof result.id !== "string" || !result.id.trim()) {
+    throw new Error(`Interactions API returned no interaction id on ${operation}. Gemini journal: ${journalPath}`);
+  }
+  return result;
+}
 async function sendTurn(message, config2 = {}) {
   const session = getActiveSession();
   const next = turnLock.then(async () => {
-    const ai = client();
     if (!session.lastInteractionId) {
       throw new Error("Session has no interaction chain head; beginSession must complete before sendTurn.");
     }
-    const interaction = await journalInference(session.journalPath, "interactions.create", "turn", {
+    const interaction = await completedInteraction(session.journalPath, "turn", {
       model: GEMINI_MODEL,
       input: message,
       system_instruction: buildSystemInstruction(session.project),
@@ -83821,10 +83974,7 @@ async function sendTurn(message, config2 = {}) {
           schema: config2.responseJsonSchema
         }
       } : {}
-    }, (request) => ai.interactions.create(request));
-    if (!interaction.id) {
-      throw new Error("Interactions API returned no interaction id; cannot continue the session chain. Gemini journal: " + session.journalPath);
-    }
+    });
     const thoughts = [];
     for (const step of interaction.steps ?? []) {
       if (step.type !== "thought") continue;
@@ -83849,12 +83999,6 @@ async function sendTurn(message, config2 = {}) {
   turnLock = next.catch(() => {
   });
   return next;
-}
-function storeMoments(moments) {
-  getActiveSession().artifacts.moments = moments;
-}
-function storeSegment(segment) {
-  getActiveSession().artifacts.segment = segment;
 }
 async function persistSession(session) {
   if (!existsSync2(SESSION_DIR)) mkdirSync2(SESSION_DIR, { recursive: true });
@@ -83922,7 +84066,7 @@ function mmssToSeconds(ts) {
 async function logTurn(tool, prompt, thoughts, usage, result) {
   await mkdir3(LOGS_DIR, { recursive: true });
   const ts = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-  const path10 = resolve6(LOGS_DIR, `${ts}-${tool}-${randomUUID3()}.json`);
+  const path10 = resolve6(LOGS_DIR, `${ts}-${tool}-${randomUUID4()}.json`);
   await writeFile5(
     path10,
     JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2)
@@ -84016,7 +84160,7 @@ async function mapLimit(items, limit, fn) {
   );
   return out;
 }
-async function refineAnchor(video, plannedAnchorS, description, mediaDurationS, journalPath = journalPathFor(`refinement-${randomUUID3()}`)) {
+async function refineAnchor(video, plannedAnchorS, description, mediaDurationS, journalPath = journalPathFor(`refinement-${randomUUID4()}`)) {
   const windowStartS = Math.max(0, plannedAnchorS - REFINE_WINDOW_S);
   const windowEndS = Math.min(mediaDurationS, plannedAnchorS + REFINE_WINDOW_S);
   const windowLenS = windowEndS - windowStartS;
@@ -84035,7 +84179,7 @@ async function refineAnchor(video, plannedAnchorS, description, mediaDurationS, 
   let lastError = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const response = await journalInference(journalPath, "generateContent", `anchor-refinement:${description}:attempt-${attempt}`, {
-      model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
+      model: GEMINI_MODEL,
       contents: [
         {
           role: "user",
@@ -84059,9 +84203,10 @@ Return offsetS: seconds from the start of THIS EXCERPT, in [0, ${windowLenS.toFi
         }
       ],
       config: {
+        httpOptions: { retryOptions: { attempts: 1 } },
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        thinkingConfig: { thinkingLevel: "minimal" }
+        thinkingConfig: { thinkingLevel: USE_MINIMAL_THINKING ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW }
       }
     }, (request) => client().models.generateContent(request));
     const parsed = parseEvidenceJson(response.text ?? "", journalPath);
@@ -84076,8 +84221,7 @@ Return offsetS: seconds from the start of THIS EXCERPT, in [0, ${windowLenS.toFi
   }
   throw lastError;
 }
-async function findActionMomentsInternal(focusPrompt) {
-  getActiveSession();
+async function findActionMomentsInternal(session, focusPrompt) {
   const focusSection = focusPrompt ? `
 
 FOCUS \u2014 narrow selection to match this; exclude moments that don't fit (even if visually striking in isolation):
@@ -84097,14 +84241,14 @@ Spread moments across the video. Return them sorted by intensity (highest first)
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: actionMomentsSchema
   });
-  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
+  const parsed = parseEvidenceJson(text, session.journalPath);
   const moments = parsed.moments.map((m2) => ({
     startS: mmssToSeconds(m2.start),
     endS: mmssToSeconds(m2.end),
     description: m2.description,
     intensity: m2.intensity
   }));
-  storeMoments(moments);
+  session.artifacts.moments = moments;
   await logTurn("find-action-moments", message, thoughts, usage, { moments });
   return {
     momentCount: moments.length,
@@ -84112,8 +84256,7 @@ Spread moments across the video. Return them sorted by intensity (highest first)
     usage
   };
 }
-async function pickEnergySegmentInternal(targetDurationS, focusPrompt) {
-  const session = getActiveSession();
+async function pickEnergySegmentInternal(session, targetDurationS, focusPrompt) {
   const analysis = requireBeats(session.project.audioPath);
   const beatIntervalS = 60 / analysis.bpm;
   const focusSection = focusPrompt ? `
@@ -84133,7 +84276,7 @@ Your bounds are snapped to the detected beat grid server-side \u2014 give the mu
     responseJsonSchema: segmentPickSchema,
     thinkingLevel: "low"
   });
-  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
+  const parsed = parseEvidenceJson(text, session.journalPath);
   const segment = {
     segmentStartS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentStart)),
     segmentEndS: nearestBeat(analysis.beats, mmssToSeconds(parsed.segmentEnd)),
@@ -84144,12 +84287,11 @@ Your bounds are snapped to the detected beat grid server-side \u2014 give the mu
       `Segment pick collapsed after beat snapping: [${segment.segmentStartS}, ${segment.segmentEndS}] from raw [${parsed.segmentStart}, ${parsed.segmentEnd}]`
     );
   }
-  storeSegment(segment);
+  session.artifacts.segment = segment;
   await logTurn("pick-energy-segment", message, thoughts, usage, segment);
   return { ...segment, usage };
 }
-async function planEditInternal(stylePrompt) {
-  const session = getActiveSession();
+async function planEditInternal(session, stylePrompt) {
   const moments = session.artifacts.moments;
   const segment = session.artifacts.segment;
   if (!moments) {
@@ -84209,7 +84351,7 @@ Constraints:
   const { text, thoughts, usage } = await sendTurn(message, {
     responseJsonSchema: editPlanSchema
   });
-  const parsed = parseEvidenceJson(text, getActiveSession().journalPath);
+  const parsed = parseEvidenceJson(text, session.journalPath);
   if (knownSourceDuration(session.project.videoPath) === void 0) {
     const meta3 = await getMetadata(session.project.videoPath);
     registerSourceDuration(session.project.videoPath, meta3.durationS);
@@ -84285,7 +84427,7 @@ var appliedPlanSchema = external_exports.object({
     sourcePath: external_exports.string().min(1),
     sourceStartS: nonnegative,
     sourceEndS: nonnegative,
-    positionS: nonnegative,
+    positionS: external_exports.number().finite(),
     description: external_exports.string(),
     reasoning: external_exports.string().optional(),
     intensity: external_exports.number().finite().min(0).max(10).optional(),
@@ -84310,11 +84452,13 @@ async function loadPlanFromLog(logPath) {
     throw new Error(`Invalid plan ${logPath}: ${validated.error.message}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
   }
   const applied = validated.data;
-  for (const path10 of new Set(applied.clips.map((c3) => c3.sourcePath))) {
-    if (knownSourceDuration(path10) === void 0) {
-      const meta3 = await getMetadata(path10);
-      registerSourceDuration(path10, meta3.durationS);
-    }
+  const sourcePath = applied.clips[0].sourcePath;
+  if (applied.clips.some((clip) => clip.sourcePath !== sourcePath)) {
+    throw new Error(`Invalid plan ${logPath}: all clips must share one video source for rendering.`);
+  }
+  if (knownSourceDuration(sourcePath) === void 0) {
+    const meta3 = await getMetadata(sourcePath);
+    registerSourceDuration(sourcePath, meta3.durationS);
   }
   const issues = validateState({
     clips: applied.clips.map((c3, i3) => ({
@@ -84335,6 +84479,11 @@ async function loadPlanFromLog(logPath) {
   if (errors.length) {
     throw new Error(`Invalid plan ${logPath}: ${errors.map((i3) => i3.message).join("; ")}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
   }
+  const audioDurationS = await getDuration(applied.audioPath);
+  const { startS, endS } = applied.segmentBounds;
+  if (startS >= audioDurationS || endS > audioDurationS + TOLERANCE_S) {
+    throw new Error(`Invalid plan ${logPath}: segment [${startS}, ${endS}]s exceeds audio duration ${audioDurationS}s for ${applied.audioPath}.`);
+  }
   const result = applyPlan(applied.clips, {
     origin: `timeline-load-plan:${logPath}`,
     segmentBounds: applied.segmentBounds,
@@ -84348,21 +84497,21 @@ async function loadPlanFromLog(logPath) {
   return { ...result, segmentBounds: applied.segmentBounds };
 }
 async function withSessionEvidence(run2) {
-  const path10 = getActiveSession().journalPath;
+  const session = getActiveSession();
   try {
-    return await run2();
+    return await run2(session);
   } catch (error51) {
-    throw evidenceError(error51, path10);
+    throw evidenceError(error51, session.journalPath);
   }
 }
 function findActionMoments(focusPrompt) {
-  return withSessionEvidence(() => findActionMomentsInternal(focusPrompt));
+  return withSessionEvidence((session) => findActionMomentsInternal(session, focusPrompt));
 }
 function pickEnergySegment(targetDurationS, focusPrompt) {
-  return withSessionEvidence(() => pickEnergySegmentInternal(targetDurationS, focusPrompt));
+  return withSessionEvidence((session) => pickEnergySegmentInternal(session, targetDurationS, focusPrompt));
 }
 function planEdit(stylePrompt) {
-  return withSessionEvidence(() => planEditInternal(stylePrompt));
+  return withSessionEvidence((session) => planEditInternal(session, stylePrompt));
 }
 
 // src/render/ffmpeg.ts
@@ -84498,7 +84647,7 @@ server.registerResource(
 server.registerTool(
   "session-begin",
   {
-    description: "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Ends any prior session first. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
+    description: "Begin a new Gemini edit session for this montage. Uploads the video and audio to the Gemini Files API and opens a stored server-side conversation (Interactions API) that Gemini carries across subsequent reason-* calls, steered by a system instruction summarizing the user's creative intent. Must be called before any reason-* tool. Replaces the prior session after the new warm-up succeeds. Returns journalPath for append-only raw Gemini evidence, including this warm-up.",
     inputSchema: {
       videoPath: external_exports.string().describe("Absolute path to the video source"),
       audioPath: external_exports.string().describe("Absolute path to the audio source"),
@@ -84642,7 +84791,7 @@ server.registerTool(
 server.registerTool(
   "gemini-purge-orphans",
   {
-    description: "Delete every file in the Gemini Files API that is NOT referenced by our local disk cache. Use dryRun: true first to preview.",
+    description: "Preview files under this API key that are absent from this server's upload cache. Set dryRun to false to delete them. Deletion requires a readable, valid, nonempty cache. Files uploaded by other clients may be included.",
     inputSchema: {
       dryRun: external_exports.boolean().default(true).describe("If true (default), only report what would be deleted; don't actually delete.")
     },
@@ -84809,7 +84958,7 @@ server.registerTool(
 server.registerTool(
   "timeline-load-plan",
   {
-    description: "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Validates finite seconds-based fields and timeline geometry before replacing clips and audio. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
+    description: "Load an inspected/edited proposal JSON (or legacy plan-edit log) without Gemini calls. Checks that all clips share one video source, the selected audio covers the segment, and clip geometry is valid before replacing the timeline. Invalid imports return actionable errors and preserve the current timeline; edit the file and retry. Warnings remain inspectable after a successful import.",
     inputSchema: {
       logPath: external_exports.string().describe("Absolute path to an edited proposal JSON or legacy plan-edit log")
     },

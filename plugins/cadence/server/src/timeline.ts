@@ -70,7 +70,7 @@ export type TimelineState = {
   version: number;
 };
 
-const TOLERANCE_S = 0.03; // 30ms rounding tolerance for adjacency / drift checks
+export const TOLERANCE_S = 0.03; // 30ms rounding tolerance for timeline and media bounds
 
 // Real media durations, keyed by source path. Facts about files, not edit
 // state — survives reset(). Populated by callers that can probe (ffprobe);

@@ -14,6 +14,7 @@
  * promise chain so concurrent sendTurn calls don't race on the chain head.
  */
 import { randomUUID } from "node:crypto";
+import type { Interactions } from "@google/genai";
 import { journalInference, journalPathFor } from "./artifacts.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -21,12 +22,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { client, detectMimeType, uploadAndWait, type GeminiFile } from "./files.js";
+import { GEMINI_MODEL, USE_MINIMAL_THINKING } from "./model.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = process.env.CACHE_DIR || resolve(__dirname, "../.mcp-cache");
 const SESSION_DIR = resolve(CACHE_DIR, "sessions");
-
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 
 export type SessionProject = {
   videoPath: string;
@@ -74,12 +74,21 @@ export type EditSession = {
 
 let active: EditSession | null = null;
 let turnLock: Promise<unknown> = Promise.resolve();
+let sessionChange: Promise<unknown> = Promise.resolve();
 
 // --- Begin / end ---
 
-export async function beginSession(project: SessionProject): Promise<EditSession> {
-  if (active) await endSession();
+function queueSessionChange<T>(change: () => Promise<T>): Promise<T> {
+  const next = sessionChange.then(change);
+  sessionChange = next.catch(() => {});
+  return next;
+}
 
+export function beginSession(project: SessionProject): Promise<EditSession> {
+  return queueSessionChange(() => openSession(project));
+}
+
+async function openSession(project: SessionProject): Promise<EditSession> {
   const videoMime = detectMimeType(project.videoPath, "video");
   const audioMime = detectMimeType(project.audioPath, "audio");
   const [video, audio] = await Promise.all([
@@ -92,10 +101,9 @@ export async function beginSession(project: SessionProject): Promise<EditSession
   // Warm-up turn: sends the media files once, immediately, so the large stable
   // prefix enters Gemini's implicit cache BEFORE the first expensive reason-*
   // call (implicit caching rewards similar prefixes sent close together; there
-  // is no explicit cache on the Interactions API). Minimal thinking + tiny
-  // output cap keep it nearly free. Every later turn chains on this id.
+  // is no explicit cache on the Interactions API). Every later turn chains on this id.
   const journalPath = journalPathFor(id);
-  const warm = await journalInference(journalPath, "interactions.create", "warmup", {
+  const warm = await completedInteraction(journalPath, "warmup", {
     model: GEMINI_MODEL,
     input: [
       {
@@ -108,13 +116,12 @@ export async function beginSession(project: SessionProject): Promise<EditSession
       { type: "text" as const, text: "These are the project's video and audio sources. Reply: ready." },
     ],
     system_instruction: buildSystemInstruction(project),
-    generation_config: { thinking_level: "minimal", max_output_tokens: 16 },
-  }, (request) => client().interactions.create(request));
-  if (!warm.id) {
-    throw new Error("Interactions API returned no interaction id on session warm-up; cannot open the session chain. Gemini journal: " + journalPath);
-  }
+    generation_config: USE_MINIMAL_THINKING
+      ? { thinking_level: "minimal", max_output_tokens: 16 }
+      : { thinking_level: "low" },
+  });
 
-  active = {
+  const session: EditSession = {
     id,
     journalPath,
     project,
@@ -125,23 +132,34 @@ export async function beginSession(project: SessionProject): Promise<EditSession
     createdAt: Date.now(),
   };
 
-  await persistSession(active);
-  return active;
+  await persistSession(session);
+  // Finish any old turns against their own chain while the new project starts.
+  void replaceActiveSession(session);
+  return session;
 }
 
-export async function endSession(): Promise<{ closedSessionId: string | null }> {
-  if (!active) return { closedSessionId: null };
-  const closed = active.id;
-  if (active.lastInteractionId) {
+async function replaceActiveSession(next: EditSession | null): Promise<void> {
+  const previous = active;
+  const pendingTurns = turnLock;
+  active = next;
+  turnLock = Promise.resolve();
+  if (!previous) return;
+  await pendingTurns;
+  if (previous.lastInteractionId) {
     try {
-      await client().interactions.delete(active.lastInteractionId);
+      await client().interactions.delete(previous.lastInteractionId);
     } catch {
-      // Best-effort. Stored interactions expire on their own (55-day retention).
+      // Best-effort. Stored interactions also expire under Gemini's retention policy.
     }
   }
-  active = null;
-  turnLock = Promise.resolve();
-  return { closedSessionId: closed };
+}
+
+export function endSession(): Promise<{ closedSessionId: string | null }> {
+  return queueSessionChange(async () => {
+    const closedSessionId = active?.id ?? null;
+    await replaceActiveSession(null);
+    return { closedSessionId };
+  });
 }
 
 export function getActiveSession(): EditSession {
@@ -199,12 +217,28 @@ export type TurnConfig = {
   thinkingLevel?: "minimal" | "low" | "medium" | "high";
 };
 
+async function completedInteraction(
+  journalPath: string, label: "warmup" | "turn",
+  request: Interactions.CreateModelInteractionParamsNonStreaming & { stream?: false },
+) {
+  const result = await journalInference(journalPath, "interactions.create", label, request,
+    (params) => client().interactions.create(params, { maxRetries: 0 }));
+  const operation = label === "warmup" ? "session warm-up" : "session turn";
+  if (result.status !== "completed") {
+    const diagnostic = result.errors?.[0]?.message?.slice(0, 200);
+    const status = String(result.status ?? "missing").slice(0, 64);
+    throw new Error(`Interactions API returned status ${status} on ${operation}${diagnostic ? ` (${diagnostic})` : ""}. Gemini journal: ${journalPath}`);
+  }
+  if (typeof result.id !== "string" || !result.id.trim()) {
+    throw new Error(`Interactions API returned no interaction id on ${operation}. Gemini journal: ${journalPath}`);
+  }
+  return result;
+}
+
 export async function sendTurn(message: string, config: TurnConfig = {}): Promise<TurnResult> {
   const session = getActiveSession();
 
   const next = turnLock.then(async () => {
-    const ai = client();
-
     if (!session.lastInteractionId) {
       throw new Error("Session has no interaction chain head; beginSession must complete before sendTurn.");
     }
@@ -213,7 +247,7 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
     // turn here chains on the stored interaction and sends only the new
     // message. system_instruction and generation_config are interaction-scoped
     // and must be re-specified per turn.
-    const interaction = await journalInference(session.journalPath, "interactions.create", "turn", {
+    const interaction = await completedInteraction(session.journalPath, "turn", {
       model: GEMINI_MODEL,
       input: message,
       system_instruction: buildSystemInstruction(session.project),
@@ -231,11 +265,7 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
             },
           }
         : {}),
-    }, (request) => ai.interactions.create(request));
-
-    if (!interaction.id) {
-      throw new Error("Interactions API returned no interaction id; cannot continue the session chain. Gemini journal: " + session.journalPath);
-    }
+    });
 
     const thoughts: string[] = [];
     for (const step of interaction.steps ?? []) {
@@ -264,16 +294,6 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
 
   turnLock = next.catch(() => {}); // keep chain alive even on error
   return next;
-}
-
-// --- Artifact storage helpers (callable from reason.ts) ---
-
-export function storeMoments(moments: ActionMoment[]): void {
-  getActiveSession().artifacts.moments = moments;
-}
-
-export function storeSegment(segment: SegmentPick): void {
-  getActiveSession().artifacts.segment = segment;
 }
 
 // --- Persistence ---

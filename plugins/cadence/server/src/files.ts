@@ -7,9 +7,11 @@
  * or deleted the file early.
  */
 import { GoogleGenAI } from "@google/genai";
-import { readFile, stat, mkdir, writeFile, readFile as readFileRaw } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, stat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = process.env.CACHE_DIR || resolve(__dirname, "../.mcp-cache");
@@ -73,50 +75,68 @@ export type GeminiFile = {
   mimeType: string;
 };
 
-type CacheEntry = GeminiFile & {
-  sourcePath: string;
-  sourceSize: number;
-  sourceMtimeMs: number;
-  uploadedAtMs: number;
-};
+const cacheEntrySchema = z.object({
+  name: z.string().regex(/^files\/[^\s/]+$/),
+  uri: z.string().min(1),
+  mimeType: z.string().min(1),
+  sourcePath: z.string().min(1),
+  sourceSize: z.number().int().nonnegative(),
+  sourceMtimeMs: z.number(),
+  uploadedAtMs: z.number(),
+});
+const cacheSchema = z.record(z.string(), cacheEntrySchema);
+type UploadCache = z.infer<typeof cacheSchema>;
 
-// Single-flight load: concurrent callers (e.g. beginSession's parallel video +
-// audio uploads) must share ONE cache object, or their mutations race and the
-// last save clobbers the other's entry — which once left an active session's
-// video classified as an orphan.
-let cacheLoad: Promise<Record<string, CacheEntry>> | null = null;
-
-function loadCache(): Promise<Record<string, CacheEntry>> {
-  cacheLoad ??= (async () => {
-    try {
-      return JSON.parse(await readFileRaw(CACHE_PATH, "utf8"));
-    } catch {
-      return {};
+async function loadCache(): Promise<UploadCache | null> {
+  try {
+    const cache = cacheSchema.parse(JSON.parse(await readFile(CACHE_PATH, "utf8")));
+    if (Object.entries(cache).some(([path, entry]) => path !== entry.sourcePath)) {
+      throw new Error("Source paths do not match their entries");
     }
-  })();
-  return cacheLoad;
+    return cache;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw new Error(`Cannot read Gemini upload cache at ${CACHE_PATH}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }
 
-// Serialize writes so concurrent saves can't interleave on the same file.
-// The shared object is serialized at write time, so the last write always
-// contains every caller's mutations.
-let saveChain: Promise<void> = Promise.resolve();
-
-function saveCache(cache: Record<string, CacheEntry>): Promise<void> {
+// Video and audio upload concurrently. Merge each change into the current disk
+// inventory and expose only complete JSON documents to other readers.
+let saveChain = Promise.resolve();
+function updateCache(edit: (cache: UploadCache | null) => UploadCache | null): Promise<void> {
   const next = saveChain.then(async () => {
-    await mkdir(dirname(CACHE_PATH), { recursive: true });
-    await writeFile(CACHE_PATH, JSON.stringify(cache, null, 2));
+    const cache = edit(await loadCache());
+    if (!cache) return;
+    await mkdir(CACHE_DIR, { recursive: true });
+    const temp = `${CACHE_PATH}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temp, JSON.stringify(cache, null, 2), { flag: "wx", mode: 0o600 });
+      await rename(temp, CACHE_PATH);
+    } finally {
+      await rm(temp, { force: true });
+    }
   });
   saveChain = next.catch(() => {});
   return next;
 }
 
+let uploadsInProgress = 0;
+
 export async function uploadAndWait(path: string, mimeType: string): Promise<GeminiFile> {
+  uploadsInProgress++;
+  try {
+    return await uploadFile(path, mimeType);
+  } finally {
+    uploadsInProgress--;
+  }
+}
+
+async function uploadFile(path: string, mimeType: string): Promise<GeminiFile> {
   const ai = client();
   const absPath = resolve(path);
   const st = await stat(absPath);
   const cache = await loadCache();
-  const cached = cache[absPath];
+  const cached = cache?.[absPath];
 
   if (cached && cached.sourceSize === st.size && cached.sourceMtimeMs === st.mtimeMs) {
     try {
@@ -159,14 +179,19 @@ export async function uploadAndWait(path: string, mimeType: string): Promise<Gem
     mimeType: file.mimeType!,
   };
 
-  cache[absPath] = {
+  const entry = cacheEntrySchema.parse({
     ...result,
     sourcePath: absPath,
     sourceSize: st.size,
     sourceMtimeMs: st.mtimeMs,
     uploadedAtMs: Date.now(),
-  };
-  await saveCache(cache);
+  });
+  await updateCache((current) => {
+    if (current === null && cache !== null) {
+      throw new Error(`Gemini upload cache disappeared during upload: ${CACHE_PATH}`);
+    }
+    return { ...current, [absPath]: entry };
+  });
 
   return result;
 }
@@ -206,15 +231,16 @@ export async function listUploadedFiles(): Promise<UploadedFile[]> {
 export async function deleteUploadedFile(fileId: string): Promise<void> {
   const ai = client();
   await ai.files.delete({ name: fileId });
-  const cache = await loadCache();
-  let mutated = false;
-  for (const [path, entry] of Object.entries(cache)) {
-    if (entry.name === fileId) {
-      delete cache[path];
-      mutated = true;
-    }
+  try {
+    await updateCache((cache) => {
+      if (!cache) return null;
+      const entries = Object.entries(cache);
+      const keep = entries.filter(([, entry]) => entry.name !== fileId);
+      return keep.length === entries.length ? null : Object.fromEntries(keep);
+    });
+  } catch (error) {
+    throw new Error(`Deleted ${fileId}, but could not update the Gemini upload cache at ${CACHE_PATH}`, { cause: error });
   }
-  if (mutated) await saveCache(cache);
 }
 
 export async function purgeOrphans(dryRun: boolean): Promise<{
@@ -222,9 +248,18 @@ export async function purgeOrphans(dryRun: boolean): Promise<{
   orphans: UploadedFile[];
   deleted: string[];
 }> {
-  const cache = await loadCache();
-  const cachedIds = new Set(Object.values(cache).map((e) => e.name));
   const all = await listUploadedFiles();
+  if (!dryRun && uploadsInProgress > 0) {
+    throw new Error("Wait for active Gemini uploads to finish before purging.");
+  }
+  const cache = await loadCache();
+  if (cache === null) {
+    throw new Error(`Missing Gemini upload cache at ${CACHE_PATH}. Use gemini-list-files to inspect remote files.`);
+  }
+  const cachedIds = new Set(Object.values(cache).map((e) => e.name));
+  if (!dryRun && cachedIds.size === 0) {
+    throw new Error("The Gemini upload cache is empty. Use gemini-delete-file for individual files.");
+  }
   const kept: string[] = [];
   const orphans: UploadedFile[] = [];
   for (const f of all) {

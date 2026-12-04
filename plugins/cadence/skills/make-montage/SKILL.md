@@ -72,7 +72,7 @@ Uses stored moments and segment, then refines each anchor at 24 fps. Returns
 usage, and refinement statistics. The active timeline stays unchanged.
 
 Read `journalPath` for Gemini's complete requests, responses, thoughts, usage,
-and API errors; each call and refinement retry is recorded before parsing.
+and API errors. Each network attempt is recorded before retrying or parsing.
 Preserve that JSONL as raw evidence. If output is malformed, the error exposes
 the journal path even when no proposal exists.
 
@@ -102,8 +102,8 @@ resolve source ranges, placement, and pacing. Finish inspection before import.
 timeline-load-plan(logPath: "<planPath>")
 ```
 
-The loader validates field types, finite numeric values, source bounds, and
-geometry before replacing the timeline and audio. On rejection, edit the file
+Use one video source per plan and choose a segment within the audio track.
+The loader checks both media bounds and clip geometry before replacing the timeline. On rejection, edit the file
 using the reported field or clip issue and retry; the prior timeline remains
 intact. A successful load returns clip IDs and error/warning counts. Inspect
 warnings with `timeline-list-issues`; resolve them according to creative intent.

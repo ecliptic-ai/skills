@@ -98,7 +98,8 @@ seconds throughout. Each clip has `sourcePath`, `sourceStartS`, `sourceEndS`,
 `result.applied` remain loadable.
 
 The append-only session JSONL records complete Gemini requests, responses,
-and API errors before parsing, including warm-up and all refinement attempts.
+and API errors before parsing. Use `callId` and `attempt` to follow an
+Interactions request across retries. Only completed interactions advance the conversation.
 `session-begin`, `session-status`, and `session-send-message` expose its path;
 response errors include it too. Preserve this raw evidence and edit the
 separate proposal. Malformed output survives in the journal even when no

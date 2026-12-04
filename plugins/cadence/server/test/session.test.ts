@@ -2,6 +2,7 @@
  * Tests for session turnLock serialization and Interactions API chaining.
  * Mocks the Gemini client at the files.ts module boundary so nothing hits the network.
  */
+import { readFile } from "node:fs/promises";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Must hoist above imports. Defines fake Gemini client whose behavior we
@@ -24,7 +25,7 @@ vi.mock("../src/files.js", () => {
   };
 });
 
-import { beginSession, sendTurn, endSession } from "../src/session.js";
+import { beginSession, sendTurn, endSession, getActiveSession, hasActiveSession } from "../src/session.js";
 import { client } from "../src/files.js";
 
 // Grab the same mock fns the session module sees.
@@ -36,6 +37,7 @@ function fakeInteraction(overrides: Record<string, unknown> = {}) {
   interactionCounter += 1;
   return {
     id: `int-${interactionCounter}`,
+    status: "completed",
     output_text: "",
     steps: [],
     usage: {},
@@ -106,6 +108,17 @@ describe("session warm-up", () => {
         userIntent: "test intent",
       }),
     ).rejects.toThrow(/warm-up/);
+  });
+
+  it("refuses to open a chain from a failed warm-up with an id", async () => {
+    await endSession();
+    mockCreate.mockResolvedValue(fakeInteraction({ status: "failed", errors: [{ message: "media unreadable" }] }));
+    await expect(beginSession({
+      videoPath: "/tmp/fake-video.mp4",
+      audioPath: "/tmp/fake-audio.mp3",
+      userIntent: "test intent",
+    })).rejects.toThrow(/failed.*\.jsonl/);
+    expect(hasActiveSession()).toBe(false);
   });
 });
 
@@ -194,6 +207,28 @@ describe("turnLock serialization", () => {
     mockCreate.mockResolvedValue(fakeInteraction({ id: undefined }));
 
     await expect(sendTurn("hello")).rejects.toThrow(/no interaction id/);
+  });
+
+  it.each([
+    { status: "incomplete", id: "partial" },
+    { status: "failed", id: "failure" },
+    { status: "in_progress", id: "unfinished" },
+    { status: undefined, id: "unknown" },
+    { status: "completed", id: "  " },
+  ])("preserves the chain and journals an unusable turn ($status, $id)", async (fields) => {
+    await freshSession();
+    const session = getActiveSession();
+    const response = fakeInteraction({ ...fields, output_text: "partial reply" });
+    mockCreate.mockResolvedValueOnce(response);
+    await expect(sendTurn("first")).rejects.toThrow(/\.jsonl/);
+    expect(session.lastInteractionId).toBe("int-1");
+    expect(session.turnCount).toBe(0);
+    const lines = (await readFile(session.journalPath, "utf8")).trimEnd().split("\n");
+    expect(JSON.parse(lines.at(-1)!)).toMatchObject({
+      kind: "response", response: JSON.parse(JSON.stringify(response)),
+    });
+    await sendTurn("second");
+    expect(mockCreate.mock.calls[1][0].previous_interaction_id).toBe("int-1");
   });
 
   it("passes response_format when responseJsonSchema is provided", async () => {
