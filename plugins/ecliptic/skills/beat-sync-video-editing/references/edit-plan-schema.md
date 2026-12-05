@@ -9,8 +9,8 @@
   "properties": {
     "audio_start": {
       "type": "string",
-      "pattern": "^[0-9]{1,3}:[0-5][0-9]$",
-      "description": "Start time in the audio track in MM:SS format (e.g. 01:15)"
+      "pattern": "^[0-9]{1,3}:[0-5][0-9]([.][0-9]{1,3})?$",
+      "description": "Start time in the audio track as MM:SS with optional milliseconds (e.g. 01:15.250)"
     },
     "audio_duration": {
       "type": "number",
@@ -26,8 +26,8 @@
         "properties": {
           "video_start": {
             "type": "string",
-            "pattern": "^[0-9]{1,3}:[0-5][0-9]$",
-            "description": "Start time in the source video in MM:SS format (e.g. 02:30)"
+            "pattern": "^[0-9]{1,3}:[0-5][0-9]([.][0-9]{1,3})?$",
+            "description": "Start time in the source video as MM:SS with optional milliseconds (e.g. 02:30.375)"
           },
           "duration": {
             "type": "number",
@@ -51,20 +51,17 @@
 
 ## Timestamp Format
 
-- **Positions** (`audio_start`, `video_start`): MM:SS strings — e.g. `"01:15"` for 1 minute 15 seconds, `"00:08"` for 8 seconds
-- **Durations** (`audio_duration`, `duration`): Numbers in seconds — e.g. `2.5` for 2.5 seconds
-
-This aligns with Gemini's native timestamp format for referring to moments in video.
+Use strings such as `"01:15"` or `"01:15.250"` for `audio_start` and `video_start`. Seconds run from 00 to 59 and accept one to three decimal places. The validator and filter builder also accept older plans with numeric source positions in seconds. Give `audio_duration` and each clip's `duration` as numbers in seconds.
 
 ## Validation Rules
 
 ### Hard Rules (must pass)
 
 1. **Clips must exist**: `clips` array must be non-empty
-2. **Valid audio_start format**: Must match MM:SS pattern (e.g. `"00:13"`, `"02:30"`)
+2. **Valid audio_start format**: Use a supported timestamp (e.g. `"00:13"`, `"02:30.375"`)
 3. **Non-negative audio_start**: Converted to seconds, must be >= 0
 4. **Positive audio_duration**: `audio_duration > 0`
-5. **Valid video_start format**: Every clip's `video_start` must match MM:SS pattern
+5. **Valid video_start format**: Every clip's `video_start` must use a supported timestamp
 6. **Non-negative video_start**: Converted to seconds, must be >= 0
 7. **Positive clip duration**: Every clip's `duration > 0`
 8. **Duration sum match**: Sum of all clip durations must equal `audio_duration` within 0.5s tolerance

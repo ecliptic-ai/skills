@@ -8,4 +8,5 @@ skills-lock.json
 !/.agents/plugins/marketplace.json
 *.env
 *.env.local
+.ecliptic/responses/
 AGENTS.md

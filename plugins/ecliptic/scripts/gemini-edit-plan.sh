@@ -2,12 +2,10 @@
 set -euo pipefail
 
 # Upload video + audio to Gemini via REST API, get a structured EditPlan back.
-# Uses the Interactions API (POST /v1beta/interactions) with a JSON response_format.
-# Must stay on v1beta: the stable v1 surface does not accept video input (its
-# Content union is text/image/audio/document only).
+# Uses stable Interactions for planning and the Files API for media reuse.
 # Requires: curl, jq, GEMINI_API_KEY environment variable
-# Optional env vars: GEMINI_MODEL, GEMINI_THINKING_LEVEL (minimal|low|medium|high),
-#   GEMINI_MEDIA_RESOLUTION (low|medium|high|ultra_high), GEMINI_CLEANUP
+# Optional env vars: GEMINI_MODEL, GEMINI_THINKING_LEVEL, GEMINI_VIDEO_FPS,
+#   GEMINI_MEDIA_RESOLUTION, GEMINI_CLEANUP, ECLIPTIC_RESPONSE_DIR
 #
 # File lifecycle: uploaded files are KEPT by default (48h TTL) so subsequent
 # runs can reuse them. Pass --cleanup (or export GEMINI_CLEANUP=1) for
@@ -24,7 +22,7 @@ set -euo pipefail
 #   bash gemini-edit-plan.sh --video clip.mp4 --audio song.mp3 --prompt "..." --cleanup
 #
 # Output (stdout): EditPlan JSON
-# Logs (stderr): Progress + ECLIPTIC_FILES JSON (unless --cleanup)
+# Logs (stderr): ECLIPTIC_RESPONSE path for each call, ECLIPTIC_FILES for reusable uploads
 # --no-cleanup is accepted as a no-op alias for the new default.
 
 BASE_URL="https://generativelanguage.googleapis.com"
@@ -33,15 +31,17 @@ MODEL="${GEMINI_MODEL:-gemini-3.6-flash}"
 # Optional tuning (empty = API/model default)
 VIDEO_RESOLUTION="${GEMINI_MEDIA_RESOLUTION:-}"
 THINKING_LEVEL="${GEMINI_THINKING_LEVEL:-}"
+VIDEO_FPS="${GEMINI_VIDEO_FPS:-}"
 
 case "$VIDEO_RESOLUTION" in
   ""|low|medium|high|ultra_high) ;;
   *) echo "Error: GEMINI_MEDIA_RESOLUTION must be one of: low, medium, high, ultra_high" >&2; exit 1 ;;
 esac
-case "$THINKING_LEVEL" in
-  ""|minimal|low|medium|high) ;;
-  *) echo "Error: GEMINI_THINKING_LEVEL must be one of: minimal, low, medium, high" >&2; exit 1 ;;
-esac
+if [[ -n "$VIDEO_FPS" ]] && ! jq -ne --arg fps "$VIDEO_FPS" \
+  '$fps | tonumber? | . > 0 and . <= 24' > /dev/null; then
+  echo "Error: GEMINI_VIDEO_FPS must be a number greater than 0 and at most 24" >&2
+  exit 1
+fi
 TMPDIR="${TMPDIR:-/tmp}"
 WORK_DIR=$(mktemp -d "${TMPDIR}/ecliptic-XXXXXX")
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -224,6 +224,12 @@ delete_file() {
     -H "x-goog-api-key: ${GEMINI_API_KEY}" > /dev/null 2>&1 || true
 }
 
+# Keep planning artifacts outside the installed plugin, including on failed calls.
+response_dir=${ECLIPTIC_RESPONSE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ecliptic/responses}
+mkdir -p -- "$response_dir"
+response_dir=$(CDPATH= cd -- "$response_dir" && pwd -P)
+run_dir=$(mktemp -d "$response_dir/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+
 # Upload or reuse files
 if [[ "$REUSE_MODE" == true ]]; then
   echo "Reusing previously uploaded files..." >&2
@@ -284,11 +290,11 @@ CLIP SELECTION:
 - Match visual energy to audio energy (intense music = intense visuals)
 
 OUTPUT REQUIREMENTS:
-- audio_start: where to begin in the audio track, in MM:SS format (e.g. \"01:15\" for 1 minute 15 seconds)
+- audio_start: where to begin in the audio track, as minutes:seconds with optional milliseconds (e.g. \"01:15.250\")
 - audio_duration: how long the edit should be in seconds (interpret from user's request, or pick the best section)
-- clips: each with video_start (MM:SS format, e.g. \"02:30\") and duration (seconds) that sync to the music
+- clips: each with video_start (e.g. \"02:30.375\") and duration (seconds) that sync to the music
 - CRITICAL: clip durations MUST sum to exactly audio_duration
-- CRITICAL: Use MM:SS format for all start times (audio_start, video_start). Use seconds for all durations.
+- CRITICAL: Preserve subsecond source positions for quick cuts. Give durations in seconds.
 
 Return the edit plan."
 
@@ -305,6 +311,7 @@ REQUEST_BODY=$(jq -n \
   --arg video_mime "$VIDEO_MIME" \
   --arg audio_uri "$AUDIO_URI" \
   --arg audio_mime "$AUDIO_MIME" \
+  --arg fps "$VIDEO_FPS" \
   --arg resolution "$VIDEO_RESOLUTION" \
   --arg thinking "$THINKING_LEVEL" \
   '{
@@ -312,6 +319,7 @@ REQUEST_BODY=$(jq -n \
     "system_instruction": $system_text,
     "input": [
       ({"type": "video", "uri": $video_uri, "mime_type": $video_mime}
+        + (if $fps != "" then {processing: {type: "static", fps: ($fps | tonumber)}} else {} end)
         + (if $resolution != "" then {"resolution": $resolution} else {} end)),
       {"type": "audio", "uri": $audio_uri, "mime_type": $audio_mime},
       {"type": "text", "text": $user_text}
@@ -325,7 +333,7 @@ REQUEST_BODY=$(jq -n \
         "properties": {
           "audio_start": {
             "type": "string",
-            "description": "Start time in the audio track in MM:SS format (e.g. 01:15 for 1 minute 15 seconds)"
+            "description": "Start time in the audio track as MM:SS with optional fractional seconds (e.g. 01:15.250)"
           },
           "audio_duration": {
             "type": "number",
@@ -339,7 +347,7 @@ REQUEST_BODY=$(jq -n \
               "properties": {
                 "video_start": {
                   "type": "string",
-                  "description": "Start time in the source video in MM:SS format (e.g. 02:30 for 2 minutes 30 seconds)"
+                  "description": "Start time in the source video as MM:SS with optional fractional seconds (e.g. 02:30.375)"
                 },
                 "duration": {
                   "type": "number",
@@ -366,14 +374,15 @@ REQUEST_BODY=$(jq -n \
 
 echo "Generating edit plan..." >&2
 
-# Call Gemini. One attempt — retry policy belongs to the caller. Failures
-# surface below after the file-lifecycle block so uploads are never orphaned
-# without their ECLIPTIC_FILES line (or their --cleanup deletion).
-RESPONSE=$(curl -s --max-time 600 "${BASE_URL}/v1beta/interactions" \
+response_file="$run_dir/response.json"
+: > "$response_file"
+printf 'ECLIPTIC_RESPONSE=%s\n' "$response_file" >&2
+curl_exit=0
+http_status=$(curl -sS --max-time 600 "${BASE_URL}/v1/interactions" \
   -H "x-goog-api-key: ${GEMINI_API_KEY}" \
   -H "Content-Type: application/json" \
-  -X POST \
-  -d "$REQUEST_BODY")
+  -X POST -d "$REQUEST_BODY" \
+  -o "$response_file" -w '%{http_code}') || curl_exit=$?
 
 # Cleanup or preserve uploaded files. Default is preserve (48h TTL).
 if [[ "$REUSE_MODE" == false ]]; then
@@ -394,33 +403,42 @@ if [[ "$REUSE_MODE" == false ]]; then
   fi
 fi
 
-# Extract the text response from the last model_output step. .steps?[]? (not
-# .steps[]?) so a non-object response (error payloads can be arrays) yields
-# empty instead of a jq crash.
-PLAN=$(echo "$RESPONSE" | jq -r '[.steps?[]? | select(.type == "model_output")] | last | [.content?[]? | select(.type == "text") | .text] | add // empty')
+if [[ "$curl_exit" != 0 ]]; then
+  echo "Gemini transfer failed (curl $curl_exit). Any received bytes are in $response_file" >&2
+  exit "$curl_exit"
+fi
 
-if [[ -z "$PLAN" ]]; then
-  if [[ -z "$RESPONSE" ]]; then
-    echo "Error: Empty response from Gemini (network failure or timeout)" >&2
-  else
-    echo "Error: Failed to get edit plan from Gemini" >&2
-    echo "Response: $(echo "$RESPONSE" | jq -r 'if type == "array" then .[0] else . end | .error.message? // .status? // "malformed response"' 2>/dev/null || echo "unparseable response")" >&2
-  fi
+if [[ "$http_status" != 2?? ]]; then
+  message=$(jq -r 'if type == "array" then .[0] else . end | .error.message // empty' "$response_file" 2>/dev/null) || message=""
+  echo "Gemini HTTP $http_status${message:+: $message}" >&2
   exit 1
 fi
 
-# Validate it's proper JSON and output
-if echo "$PLAN" | jq empty 2>/dev/null; then
-  CLIP_COUNT=$(echo "$PLAN" | jq '.clips | length')
-  DURATION=$(echo "$PLAN" | jq '.audio_duration')
-  REASONING=$(echo "$PLAN" | jq -r '.reasoning // empty')
-  echo "Edit plan: ${CLIP_COUNT} clips, ${DURATION}s duration" >&2
-  if [[ -n "$REASONING" ]]; then
-    echo "Reasoning: ${REASONING}" >&2
-  fi
-  echo "$PLAN"
-else
-  echo "Error: Gemini returned invalid JSON" >&2
-  echo "$PLAN" | head -c 500 >&2
+status=$(jq -er '.status | strings' "$response_file") || {
+  echo "Missing Gemini interaction status. Inspect $response_file" >&2
+  exit 1
+}
+echo "Gemini interaction status: $status" >&2
+if [[ "$status" != completed ]]; then
   exit 1
 fi
+
+# Join the final model output, skipping thoughts and discarding text before a tool call.
+if ! plan=$(jq -e '
+  reduce .steps[] as $step ([];
+    if $step.type == "model_output" then . + [$step.content[] | select(.type == "text") | .text]
+    elif $step.type == "thought" then .
+    else [] end)
+  | join("") | fromjson | select(type == "object")
+' "$response_file"); then
+  echo "Could not extract a JSON edit plan. Inspect $response_file to recover it." >&2
+  exit 1
+fi
+
+printf '%s\n' "$plan" > "$run_dir/plan.json"
+echo "Editable plan: $run_dir/plan.json" >&2
+jq -r '(.clips | arrays | length) as $count |
+  "Edit plan: \($count) clips, \(.audio_duration)s duration",
+  (.reasoning | strings | select(length > 0) | "Reasoning: \(.)")
+' "$run_dir/plan.json" >&2
+cat "$run_dir/plan.json"
