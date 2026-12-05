@@ -10,10 +10,7 @@
  * planEdit saves a standalone editable proposal. The agent inspects/edits it
  * and explicitly imports it with timeline-load-plan before rendering.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { ThinkingLevel } from "@google/genai";
 import { randomUUID } from "node:crypto";
@@ -38,10 +35,6 @@ function requireBeats(audioPath: string): BeatAnalysis {
   return analysis;
 }
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = process.env.CACHE_DIR || resolve(__dirname, "../../.mcp-cache");
-const LOGS_DIR = resolve(CACHE_DIR, "logs");
-
 // --- Timestamp conversion at the Gemini boundary ---
 
 function secondsToMmss(s: number): string {
@@ -60,19 +53,6 @@ function mmssToSeconds(ts: string): number {
   if (parts.length === 3)
     return parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseFloat(parts[2]);
   throw new Error(`Timestamp must be MM:SS.mmm or HH:MM:SS.mmm, got: ${ts}`);
-}
-
-// --- Per-call logging (disk) ---
-
-async function logTurn(tool: string, prompt: string, thoughts: string[], usage: TurnUsage, result: unknown): Promise<string> {
-  await mkdir(LOGS_DIR, { recursive: true });
-  const ts = new Date().toISOString().replace(/[:.]/g, "-");
-  const path = resolve(LOGS_DIR, `${ts}-${tool}-${randomUUID()}.json`);
-  await writeFile(
-    path,
-    JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2),
-  );
-  return path;
 }
 
 // --- Schemas (Gemini-facing; timestamps as MM:SS.mmm strings) ---
@@ -283,7 +263,7 @@ For each moment provide:
 
 Spread moments across the video. Return them sorted by intensity (highest first).`;
 
-  const { text, thoughts, usage } = await sendTurn(message, {
+  const { text, usage } = await sendTurn(message, {
     responseJsonSchema: actionMomentsSchema,
   });
   const parsed = parseEvidenceJson(text, session.journalPath);
@@ -295,7 +275,6 @@ Spread moments across the video. Return them sorted by intensity (highest first)
   }));
 
   session.artifacts.moments = moments;
-  await logTurn("find-action-moments", message, thoughts, usage, { moments });
 
   return {
     momentCount: moments.length,
@@ -325,7 +304,7 @@ Choose:
 
 Your bounds are snapped to the detected beat grid server-side — give the musically right window, not exact beat times.${focusSection}`;
 
-  const { text, thoughts, usage } = await sendTurn(message, {
+  const { text, usage } = await sendTurn(message, {
     responseJsonSchema: segmentPickSchema,
     thinkingLevel: "low",
   });
@@ -342,7 +321,6 @@ Your bounds are snapped to the detected beat grid server-side — give the music
   }
 
   session.artifacts.segment = segment;
-  await logTurn("pick-energy-segment", message, thoughts, usage, segment);
 
   return { ...segment, usage };
 }
@@ -350,7 +328,6 @@ Your bounds are snapped to the detected beat grid server-side — give the music
 export type PlanEditSummary = {
   clipCount: number;
   planPath: string;
-  summaryLogPath: string;
   journalPath: string;
   segmentBounds: { startS: number; endS: number };
   totalGeminiTokens: number;
@@ -419,7 +396,7 @@ Constraints:
 - Not every beat has to be a cut. A clip can span multiple beat intervals if the moment benefits from holding — e.g. an explosion clip might anchor on one beat and cover several.
 - Higher-intensity (fit-to-intent) moments should anchor on stronger beats.`;
 
-  const { text, thoughts, usage } = await sendTurn(message, {
+  const { text, usage } = await sendTurn(message, {
     responseJsonSchema: editPlanSchema,
   });
   const parsed = parseEvidenceJson(text, session.journalPath);
@@ -440,7 +417,7 @@ Constraints:
       mediaDurationS,
       session.journalPath,
     );
-    return { plannedAnchorS, refinedAnchorS, shiftS: refinedAnchorS - plannedAnchorS };
+    return { refinedAnchorS, shiftS: refinedAnchorS - plannedAnchorS };
   });
 
   // Convert to seconds and compute positions from the refined anchors.
@@ -481,12 +458,8 @@ Constraints:
     clips: planClips,
   };
   const planPath = await saveProposal(session.id, applied);
-  const summaryLogPath = await logTurn("plan-edit", message, thoughts, usage, {
-    rawClips: parsed.clips, anchorRefinements: refinements, planPath,
-    journalPath: session.journalPath,
-  });
   return {
-    clipCount: planClips.length, planPath, summaryLogPath, journalPath: session.journalPath,
+    clipCount: planClips.length, planPath, journalPath: session.journalPath,
     segmentBounds: applied.segmentBounds,
     totalGeminiTokens: usage.totalTokens, anchorRefinement,
   };
@@ -515,12 +488,8 @@ const appliedPlanSchema = z.object({
   }).refine((c) => c.sourceEndS > c.sourceStartS, "sourceEndS must exceed sourceStartS")).min(1),
 });
 
-/**
- * Restore a timeline from a plan-edit log (cadence >= 0.3.9 logs carry
- * `result.applied`) or from a bare applied-plan JSON file with the same shape.
- * Replaces the current timeline and audio track.
- */
-export async function loadPlanFromLog(logPath: string) {
+/** Read an edited proposal or an older log containing its applied plan. */
+export async function readPlanFile(logPath: string): Promise<AppliedPlan> {
   const parsed = JSON.parse(await readFile(logPath, "utf8"));
   const candidate =
     parsed?.result?.applied ??
@@ -528,7 +497,7 @@ export async function loadPlanFromLog(logPath: string) {
     (parsed?.clips && parsed?.audioPath && parsed?.segmentBounds ? parsed : undefined);
   if (!candidate) {
     throw new Error(
-      `${logPath} contains no applied plan. Expected result.applied (plan-edit logs from cadence >= 0.3.9) or a bare {clips, audioPath, segmentBounds} JSON.`,
+      `${logPath} contains no applied plan. Expected a legacy result.applied or a bare {clips, audioPath, segmentBounds} JSON.`,
     );
   }
 
@@ -536,7 +505,11 @@ export async function loadPlanFromLog(logPath: string) {
   if (!validated.success) {
     throw new Error(`Invalid plan ${logPath}: ${validated.error.message}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
   }
-  const applied = validated.data;
+  return validated.data;
+}
+
+export async function loadPlanFromLog(logPath: string) {
+  const applied = await readPlanFile(logPath);
   const sourcePath = applied.clips[0].sourcePath;
   if (applied.clips.some((clip) => clip.sourcePath !== sourcePath)) {
     throw new Error(`Invalid plan ${logPath}: all clips must share one video source for rendering.`);
@@ -549,7 +522,7 @@ export async function loadPlanFromLog(logPath: string) {
       positionS: c.positionS, durationS: c.sourceEndS - c.sourceStartS, anchor: c.anchor,
       meta: { description: c.description, origin: logPath },
     })).sort((a, b) => a.positionS - b.positionS),
-    audio: null, issues: [], planThoughts: null, segmentBounds: applied.segmentBounds, version: 0,
+    audio: null, issues: [], segmentBounds: applied.segmentBounds, version: 0,
   }, new Map([[sourcePath, durationS]]));
   const errors = issues.filter((i) => i.severity === "error");
   if (errors.length) {

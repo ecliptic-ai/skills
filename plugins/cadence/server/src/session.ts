@@ -16,17 +16,8 @@
 import { randomUUID } from "node:crypto";
 import type { Interactions } from "@google/genai";
 import { journalInference, journalPathFor } from "./artifacts.js";
-import { existsSync, mkdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { client, detectMimeType, uploadAndWait, type GeminiFile } from "./files.js";
 import { GEMINI_MODEL, USE_MINIMAL_THINKING } from "./model.js";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = process.env.CACHE_DIR || resolve(__dirname, "../.mcp-cache");
-const SESSION_DIR = resolve(CACHE_DIR, "sessions");
 
 export type SessionProject = {
   videoPath: string;
@@ -132,7 +123,6 @@ async function openSession(project: SessionProject): Promise<EditSession> {
     createdAt: Date.now(),
   };
 
-  await persistSession(session);
   // Finish any old turns against their own chain while the new project starts.
   void replaceActiveSession(session);
   return session;
@@ -288,36 +278,11 @@ export async function sendTurn(message: string, config: TurnConfig = {}): Promis
       totalTokens: u.total_tokens ?? 0,
     };
 
-    await persistSession(session);
     return { text: answerText, thoughts, usage, journalPath: session.journalPath };
   });
 
   turnLock = next.catch(() => {}); // keep chain alive even on error
   return next;
-}
-
-// --- Persistence ---
-
-async function persistSession(session: EditSession): Promise<void> {
-  if (!existsSync(SESSION_DIR)) mkdirSync(SESSION_DIR, { recursive: true });
-  const path = resolve(SESSION_DIR, `${session.id}.json`);
-  await writeFile(
-    path,
-    JSON.stringify(
-      {
-        id: session.id,
-        journalPath: session.journalPath,
-        project: session.project,
-        files: session.files,
-        lastInteractionId: session.lastInteractionId,
-        artifacts: session.artifacts,
-        turnCount: session.turnCount,
-        createdAt: session.createdAt,
-      },
-      null,
-      2,
-    ),
-  );
 }
 
 function buildSystemInstruction(project: SessionProject): string {

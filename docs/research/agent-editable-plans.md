@@ -12,7 +12,7 @@ append-only evidence. API keys are not inference request parameters and are
 not serialized. Error records contain name, message, status, and code only.
 
 The editable file retains the existing AppliedPlan shape, separate from raw
-records and derived summary logs. Invalid output can prevent proposal creation;
+journal records. Invalid output can prevent proposal creation;
 its raw journal remains inspectable. Loader validation runs before mutation,
 using the same geometry validation as the timeline. Errors reject import;
 existing warning policies remain unchanged. No editorial auto-repair is added.

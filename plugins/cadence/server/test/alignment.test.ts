@@ -1,57 +1,34 @@
-/**
- * Integration test: verifies anchor frames in the rendered output match the
- * source video's frame at the declared anchorTimestamp.
- *
- * Runs against three fixtures, set via env vars:
- *   CADENCE_TEST_PLAN_LOG  — path to a plan-edit log JSON
- *   CADENCE_TEST_VIDEO     — path to the source video (the one the plan was built from)
- *   CADENCE_TEST_OUTPUT    — path to the rendered montage MP4
- *
- * Self-skips if any fixture is missing. Run with:
- *   CADENCE_TEST_PLAN_LOG=... CADENCE_TEST_VIDEO=... CADENCE_TEST_OUTPUT=... npm test
- */
-import { describe, it, expect } from "vitest";
+// Supply the exact seconds-based plan imported for this render and its output.
+import { afterAll, beforeAll, describe, it, expect } from "vitest";
 import { execa } from "execa";
-import { readFile } from "node:fs/promises";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { readPlanFile } from "../src/sensors/reason.js";
 
-const LOG_PATH = process.env.CADENCE_TEST_PLAN_LOG;
-const VIDEO_PATH = process.env.CADENCE_TEST_VIDEO;
-const OUTPUT_PATH = process.env.CADENCE_TEST_OUTPUT;
+const planPath = process.env.CADENCE_TEST_PLAN;
+const legacyLog = process.env.CADENCE_TEST_PLAN_LOG;
+const output = process.env.CADENCE_TEST_OUTPUT;
+const sourceOverride = process.env.CADENCE_TEST_VIDEO;
+const SSIM_THRESHOLD = 0.85;
 
-const fixturesReady =
-  !!LOG_PATH &&
-  !!VIDEO_PATH &&
-  !!OUTPUT_PATH &&
-  existsSync(LOG_PATH) &&
-  existsSync(VIDEO_PATH) &&
-  existsSync(OUTPUT_PATH);
-
-const SSIM_THRESHOLD = 0.85; // anime re-encoded at libx264/fast; pretty lossy but clips should still be visibly identical
-
-function mmssToSeconds(ts: string): number {
-  const parts = ts.trim().split(":");
-  if (parts.length === 2) return parseInt(parts[0], 10) * 60 + parseFloat(parts[1]);
-  if (parts.length === 3)
-    return parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseFloat(parts[2]);
-  throw new Error(`bad MM:SS timestamp: ${ts}`);
-}
-
-function parseSegmentStart(prompt: string): number {
-  const m = prompt.match(/Segment bounds:\s*(\d+:\d+\.\d+)\s*→/);
-  if (!m) throw new Error("could not find 'Segment bounds:' in plan-edit prompt");
-  return mmssToSeconds(m[1]);
+async function fixtureClips() {
+  if (planPath) return (await readPlanFile(planPath)).clips;
+  if (!legacyLog) throw new Error("Supply CADENCE_TEST_PLAN with the plan used to render the montage.");
+  // Older summaries point to the editable proposal. Earlier logs embedded the applied plan.
+  const summary = JSON.parse(await readFile(legacyLog, "utf8"));
+  const path = summary.result?.planPath;
+  return (await readPlanFile(path ? resolve(dirname(legacyLog), path) : legacyLog)).clips;
 }
 
 async function extractFrame(videoPath: string, timestampS: number, outPath: string): Promise<void> {
-  // -ss AFTER -i = frame-accurate decode-then-seek
+  // Use the same video stream and time origin as the renderer.
   await execa("ffmpeg", [
     "-v", "error",
     "-y",
     "-i", videoPath,
-    "-ss", timestampS.toFixed(3),
+    "-map", "0:v:0",
+    "-vf", `setpts=PTS-STARTPTS,trim=start=${timestampS.toFixed(3)},setpts=PTS-STARTPTS`,
     "-frames:v", "1",
     outPath,
   ]);
@@ -68,47 +45,33 @@ async function computeSSIM(refPath: string, testPath: string): Promise<number> {
   return parseFloat(m[1]);
 }
 
-describe.skipIf(!fixturesReady)("anchor-frame alignment on rendered output", async () => {
-  const log = fixturesReady ? JSON.parse(await readFile(LOG_PATH!, "utf8")) : null;
-  const clips: any[] = log?.result?.rawClips ?? [];
-  const segmentStartS = log ? parseSegmentStart(log.prompt) : 0;
-  const workDir = mkdtempSync(join(tmpdir(), "cadence-align-"));
+describe("frame alignment against the imported plan", async () => {
+  if (!output || !(planPath || legacyLog)) {
+    it.skip("requires an imported plan and rendered output", () => {});
+    return;
+  }
+  const clips = await fixtureClips();
+  let workDir: string;
+  beforeAll(async () => { workDir = await mkdtemp(join(tmpdir(), "cadence-align-")); });
+  afterAll(async () => { await rm(workDir, { recursive: true, force: true }); });
 
-  it("has at least one clip", () => {
-    expect(clips.length).toBeGreaterThan(0);
-  });
-
-  for (const [i, clip] of clips.entries()) {
-    it(`clip ${i}: ${String(clip.description).slice(0, 60)}`, async () => {
-      const anchorSrcS = mmssToSeconds(clip.anchorTimestamp);
-      const targetBeatAbsS = mmssToSeconds(clip.targetBeat);
-      const beatOnTimelineS = targetBeatAbsS - segmentStartS;
-
-      // Probe slightly past each position so ffmpeg seek lands squarely inside
-      // the clip (not on the prior-clip boundary).
-      const probeOffset = 0.05;
-      const timelineProbeS = beatOnTimelineS + probeOffset;
-      const sourceProbeS = anchorSrcS + probeOffset;
-
-      const outFrame = join(workDir, `out-${i}.png`);
-      const srcFrame = join(workDir, `src-${i}.png`);
+  for (const [index, clip] of clips.entries()) {
+    it(`clip ${index}: ${clip.description}`, async () => {
+      const duration = clip.sourceEndS - clip.sourceStartS;
+      const sourceTime = clip.anchor?.sourceTimestampS ?? clip.sourceStartS + duration / 2;
+      const timelineTime = clip.anchor?.beatS ?? clip.positionS + duration / 2;
+      // For an anchor on a cut, sample just inside its own clip on both tracks.
+      const margin = Math.min(0.05, duration / 2);
+      const interior = Math.max(clip.sourceStartS + margin, Math.min(sourceTime, clip.sourceEndS - margin));
+      const shift = interior - sourceTime;
+      const outFrame = join(workDir, `out-${index}.png`);
+      const srcFrame = join(workDir, `src-${index}.png`);
       await Promise.all([
-        extractFrame(OUTPUT_PATH!, timelineProbeS, outFrame),
-        extractFrame(VIDEO_PATH!, sourceProbeS, srcFrame),
+        extractFrame(output, timelineTime + shift, outFrame),
+        extractFrame(sourceOverride || clip.sourcePath, interior, srcFrame),
       ]);
-
       const ssim = await computeSSIM(srcFrame, outFrame);
-      expect(
-        ssim,
-        `clip ${i} anchor drift: expected SSIM >= ${SSIM_THRESHOLD}, got ${ssim.toFixed(4)}. ` +
-          `timelineProbeS=${timelineProbeS.toFixed(3)} sourceProbeS=${sourceProbeS.toFixed(3)} desc=${clip.description}`,
-      ).toBeGreaterThanOrEqual(SSIM_THRESHOLD);
+      expect(ssim, `source ${interior}s, timeline ${timelineTime + shift}s`).toBeGreaterThanOrEqual(SSIM_THRESHOLD);
     });
   }
-
-  // vitest calls afterAll via test hooks, but we're inside an async describe so
-  // use a normal cleanup test at the tail.
-  it("cleanup", () => {
-    rmSync(workDir, { recursive: true, force: true });
-  });
 });

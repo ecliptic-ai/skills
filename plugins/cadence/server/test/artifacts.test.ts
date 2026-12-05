@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 vi.mock("../src/files.js", () => ({
   client: () => ({ interactions: { create, delete: async () => {} }, models: { generateContent: generate } }),
   detectMimeType: () => "video/mp4",
@@ -36,8 +37,14 @@ it("keeps complete warmup and malformed turn evidence before parsing, with an in
 it("saves an editable proposal without changing timeline, journals concurrent refinement retries, then loads it", async () => {
   // An earlier edit at this path had only one second of video.
   registerSourceDuration(session.project.videoPath, 1);
-  session.artifacts.moments = [{ startS: 5, endS: 9, description: "impact", intensity: 8 }];
-  session.artifacts.segment = { segmentStartS: 0, segmentEndS: 2, reasoning: "drop" };
+  create.mockResolvedValueOnce({ status: "completed", id: "moments", output_text: JSON.stringify({
+    moments: [{ start: "00:05.000", end: "00:09.000", description: "impact", intensity: 8 }],
+  }) });
+  await findActionMoments();
+  create.mockResolvedValueOnce({ status: "completed", id: "segment", output_text: JSON.stringify({
+    segmentStart: "00:00.000", segmentEnd: "00:02.000", reasoning: "drop",
+  }) });
+  await pickEnergySegment(2);
   create.mockResolvedValue({ status: "completed", id: "plan", output_text: JSON.stringify({ clips: [
     { anchorTimestamp: "00:05.000", buildupS: 0, resolutionS: 1, targetBeat: "00:00.000", description: "one" },
     { anchorTimestamp: "00:08.000", buildupS: 0, resolutionS: 1, targetBeat: "00:01.000", description: "two" },
@@ -52,7 +59,10 @@ it("saves an editable proposal without changing timeline, journals concurrent re
   expect(editable.clips[0].sourceStartS).toBe(5);
   const rows = await records();
   expect(rows.filter((r) => r.api === "generateContent" && r.kind === "response")).toHaveLength(3);
-  expect(rows.filter((r) => r.kind === "request")).toHaveLength(5);
+  expect(rows.filter((r) => r.kind === "request")).toHaveLength(7);
+  const sessionsDir = dirname(proposal.journalPath);
+  expect((await readdir(sessionsDir)).filter((name) => name.startsWith(session.id))).toEqual([basename(proposal.journalPath)]);
+  expect(await readdir(dirname(sessionsDir))).not.toContain("logs");
   await loadPlanFromLog(path);
   expect(get().clips).toHaveLength(2);
   expect(get().audio?.durationS).toBe(2);

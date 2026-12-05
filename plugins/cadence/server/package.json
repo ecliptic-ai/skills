@@ -1,7 +1,7 @@
 {
   "name": "cadence-server",
   "type": "module",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "description": "MCP server for the cadence framework: AI-augmented video splicing.",
   "author": "frontboat",
   "license": "MIT",
@@ -14,7 +14,7 @@
   ],
   "main": "dist/index.js",
   "scripts": {
-    "build": "rm -rf dist && tsc --noEmit && esbuild index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --sourcemap --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "rm -rf dist && tsc --noEmit && esbuild index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch index.ts",
     "start": "node dist/index.js",

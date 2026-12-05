@@ -80,17 +80,19 @@ Set `gemini_api_key` in Cadence's plugin options. Claude prepares the beat detec
 
 1. **Measurement vs judgment** — classical tools for signal processing, LLMs only for creative decisions. Never ask an LLM to count beats.
 2. **Format boundaries** — librosa speaks seconds, Gemini speaks MM:SS.mmm, ffmpeg speaks seconds. Conversions live at the `reason.ts` boundary; everyone else sees seconds.
-3. **Lean tool responses** — MCP responses stay small; verbose Gemini reasoning traces go to `.mcp-cache/logs/` on disk.
+3. **Lean tool responses** — MCP tools return counts and paths. The session JSONL contains the full Gemini responses.
 4. **No fallbacks** — errors surface at trust boundaries (file I/O, subprocess, API calls); internal algorithms run unguarded.
 
 ## Review a proposed edit
 
 `reason-plan-edit` saves an editable JSON proposal and returns `planPath`,
-`journalPath`, `summaryLogPath`, clip count, and anchor refinement statistics.
+`journalPath`, clip count, and anchor refinement statistics.
 Read the proposal and Gemini evidence, adjust the JSON, then call
 `timeline-load-plan(logPath: planPath)` before `render-final`. Planning leaves
 an existing timeline intact. Invalid imports report field or geometry errors
 and preserve that timeline so you can repair the file and retry.
+
+Cadence 0.4 removes the `summaryLogPath` result and the timeline’s `planThoughts` field. Read `journalPath` for the request, response, and usage for each Gemini call.
 
 The proposal uses `{audioPath, segmentBounds: {startS, endS}, clips}` with
 seconds throughout. Each clip has `sourcePath`, `sourceStartS`, `sourceEndS`,

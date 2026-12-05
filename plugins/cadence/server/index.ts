@@ -52,7 +52,7 @@ function loadInstructions(): string {
 const server = new McpServer(
   {
     name: "cadence",
-    version: "0.3.9",
+    version: "0.4.0",
   },
   { instructions: loadInstructions() },
 );
@@ -64,7 +64,7 @@ server.registerResource(
   "timeline://active",
   {
     title: "Active Timeline",
-    description: "Current edit state: clips (with per-clip reasoning and anchors), audio track, validation issues, and plan thoughts.",
+    description: "Current edit state: clips (with per-clip reasoning and anchors), audio track, and validation issues.",
     mimeType: "application/json",
   },
   async (uri) => ({
@@ -329,7 +329,7 @@ server.registerTool(
   "reason-plan-edit",
   {
     description:
-      "Ask Gemini to propose a montage using stored moments and segment. Refines anchors at 24 fps and saves a standalone seconds-based JSON proposal without changing the timeline. Returns planPath, journalPath (complete append-only Gemini requests/responses/errors), summaryLogPath, clip count and refinement stats. Read the evidence and proposal, edit planPath as needed, then explicitly call timeline-load-plan before render-final.",
+      "Ask Gemini to propose a montage using stored moments and segment. Refines anchors at 24 fps and saves a standalone seconds-based JSON proposal without changing the timeline. Returns planPath, journalPath (complete append-only Gemini requests/responses/errors), clip count and refinement stats. Read the evidence and proposal, edit planPath as needed, then explicitly call timeline-load-plan before render-final.",
     inputSchema: {
       stylePrompt: z
         .string()
@@ -478,7 +478,7 @@ server.registerTool(
 server.registerTool(
   "timeline-reset",
   {
-    description: "Clear the timeline — remove all clips, audio, issues, and thoughts.",
+    description: "Clear the timeline — remove all clips, audio, and issues.",
     inputSchema: {},
     annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false },
   },

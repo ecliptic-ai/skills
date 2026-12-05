@@ -58,19 +58,17 @@ describe("applyPlan positioning", () => {
     expect(get().clips[0].durationS).toBeCloseTo(2.5);
   });
 
-  it("stores origin + planThoughts + segmentBounds", () => {
+  it("stores the plan origin and segment bounds", () => {
     applyPlan(
       [mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 10 })],
       {
         origin: "plan-edit:abc",
-        planThoughts: "I thought about it.",
         segmentBounds: { startS: 60, endS: 70 },
         resetFirst: true,
       },
     );
     const s = get();
     expect(s.clips[0].meta.origin).toBe("plan-edit:abc");
-    expect(s.planThoughts).toBe("I thought about it.");
     expect(s.segmentBounds).toEqual({ startS: 60, endS: 70 });
   });
 
@@ -330,7 +328,6 @@ describe("reset", () => {
       [mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 1 })],
       {
         origin: "test",
-        planThoughts: "thoughts",
         segmentBounds: { startS: 0, endS: 1 },
         resetFirst: true,
       },
@@ -341,7 +338,6 @@ describe("reset", () => {
     expect(s.clips).toHaveLength(0);
     expect(s.audio).toBeNull();
     expect(s.issues).toHaveLength(0);
-    expect(s.planThoughts).toBeNull();
     expect(s.segmentBounds).toBeNull();
   });
 });

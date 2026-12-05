@@ -65,7 +65,6 @@ export type TimelineState = {
   clips: TimelineClip[];
   audio: AudioTrack | null;
   issues: Issue[];
-  planThoughts: string | null;
   segmentBounds: SegmentBounds | null;
   version: number;
 };
@@ -90,7 +89,6 @@ let state: TimelineState = {
   clips: [],
   audio: null,
   issues: [],
-  planThoughts: null,
   segmentBounds: null,
   version: 0,
 };
@@ -103,7 +101,6 @@ export function reset(): TimelineState {
     clips: [],
     audio: null,
     issues: [],
-    planThoughts: null,
     segmentBounds: null,
     version: state.version + 1,
   };
@@ -121,7 +118,6 @@ export function toJSON() {
     audio: state.audio,
     clips: state.clips,
     issues: state.issues,
-    planThoughts: state.planThoughts,
     segmentBounds: state.segmentBounds,
     totalDurationS: state.clips.reduce(
       (max, c) => Math.max(max, c.positionS + c.durationS),
@@ -154,7 +150,6 @@ export type PlanClipInput = {
 
 export type ApplyPlanOptions = {
   origin: string;
-  planThoughts?: string;
   segmentBounds?: SegmentBounds;
   resetFirst?: boolean;
 };
@@ -169,7 +164,6 @@ export type ApplyPlanResult = {
 export function applyPlan(clips: PlanClipInput[], opts: ApplyPlanOptions): ApplyPlanResult {
   if (opts.resetFirst) reset();
   if (opts.segmentBounds) state.segmentBounds = opts.segmentBounds;
-  if (opts.planThoughts !== undefined) state.planThoughts = opts.planThoughts;
 
   const ids: string[] = [];
   for (const c of clips) {

@@ -68,11 +68,12 @@ reason-plan-edit(stylePrompt?: "<arrangement direction>")
 ```
 
 Uses stored moments and segment, then refines each anchor at 24 fps. Returns
-`planPath`, `journalPath`, `summaryLogPath`, clip count, segment bounds, token
+`planPath`, `journalPath`, clip count, segment bounds, token
 usage, and refinement statistics. The active timeline stays unchanged.
 
 Read `journalPath` for Gemini's complete requests, responses, thoughts, usage,
-and API errors. Each network attempt is recorded before retrying or parsing.
+and API errors. Match a request to its response by `callId` and `attempt`.
+For anchor refinements, the `label` includes the clip description.
 Preserve that JSONL as raw evidence. If output is malformed, the error exposes
 the journal path even when no proposal exists.
 
@@ -133,6 +134,6 @@ After render, summarize in 3-4 lines:
 - Output path and size (MB)
 - Segment chosen (MM:SS → MM:SS)
 - Clip count and BPM
-- Total Gemini token usage (sum `usage.totalTokens` across `reason-*` calls)
+- Gemini token usage from the journal, including warm-up and anchor refinement calls
 
-Don't dump clip details — they're inspectable via `timeline-inspect-clip` and the plan thoughts blob is on the timeline resource. Use the returned `journalPath`, `planPath`, and `summaryLogPath` to inspect the files for this edit.
+Use `journalPath` for Gemini’s original reasoning when available. Use `planPath` for the agent-edited cuts and `timeline-inspect-clip` for the clip currently loaded.
