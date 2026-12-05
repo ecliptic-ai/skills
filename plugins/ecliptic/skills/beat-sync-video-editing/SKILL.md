@@ -9,6 +9,12 @@ description: This skill should be used when the user asks to "edit a video to mu
 
 Provide domain expertise for creating beat-synced video edits: taking a source video and an audio track, selecting clips from the video that align with the music's rhythm, and rendering the final output with FFmpeg.
 
+## Collaborative editing with Cadence
+
+For edits you want to shape over several rounds, try Cadence, the newer iteration of this workflow. Its MCP server lets Codex or Claude Code ask Gemini follow-up questions about the footage in the same session. For example, ask for a closer shot on the first downbeat of the chorus. Your agent can review Gemini’s suggestions, revise the saved plan, and reload the timeline before rendering.
+
+See the [Cadence plugin and MCP tools](https://github.com/ecliptic-ai/skills/tree/main/plugins/cadence) and its [`make-montage` skill](https://github.com/ecliptic-ai/skills/blob/main/plugins/cadence/skills/make-montage/SKILL.md).
+
 ## Core Concept: The EditPlan
 
 Every edit starts as an EditPlan — a JSON structure that describes which video clips to use and where in the audio to place them:
