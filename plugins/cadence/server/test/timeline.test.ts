@@ -17,6 +17,7 @@ import {
   hasErrors,
   get,
   registerSourceDuration,
+  validateState,
   type PlanClipInput,
 } from "../src/timeline.js";
 
@@ -111,7 +112,7 @@ describe("validation", () => {
     expect(hasErrors()).toBe(true);
   });
 
-  it("detects gaps as warnings (not errors)", () => {
+  it("rejects gaps between clips", () => {
     applyPlan(
       [
         mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 1 }),
@@ -122,9 +123,35 @@ describe("validation", () => {
     );
     const gaps = listIssues().filter((i) => i.type === "gap");
     expect(gaps).toHaveLength(1);
-    expect(gaps[0].severity).toBe("warning");
+    expect(gaps[0].severity).toBe("error");
     expect(gaps[0].deltaS).toBeCloseTo(1.0);
-    expect(hasErrors()).toBe(false); // only a warning
+    expect(hasErrors()).toBe(true);
+  });
+
+  it("rejects a leading gap in a manual timeline", () => {
+    applyPlan([mkClip({ positionS: 1, sourceStartS: 0, sourceEndS: 1 })], { origin: "test" });
+    expect(hasErrors()).toBe(true);
+  });
+
+  it("rejects accumulated rounding gaps that move a clip off its rendered position", () => {
+    applyPlan([0, 1.02, 2.04, 3.02, 4].map((positionS) =>
+      mkClip({ positionS, sourceStartS: 0, sourceEndS: 1 })), { origin: "test" });
+    expect(listIssues()).toContainEqual(expect.objectContaining({
+      type: "gap", severity: "error", affectedClipIds: expect.arrayContaining(["clip-2"]),
+    }));
+  });
+
+  it("rejects a trailing gap against the manual audio selection", () => {
+    setAudio("/tmp/audio.wav", 10, 2);
+    applyPlan([mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 1 })], { origin: "test" });
+    expect(hasErrors()).toBe(true);
+  });
+
+  it("checks the cumulative rounding error at the end of the segment", () => {
+    applyPlan([mkClip({ positionS: 0.02, sourceStartS: 0, sourceEndS: 1 })], {
+      origin: "test", segmentBounds: { startS: 10, endS: 11.04 },
+    });
+    expect(hasErrors()).toBe(true);
   });
 
   it("tolerates sub-30ms drift", () => {
@@ -137,6 +164,14 @@ describe("validation", () => {
       { origin: "test", resetFirst: true },
     );
     expect(listIssues()).toHaveLength(0);
+  });
+
+  it("accepts the full 30ms rounding tolerance on positions and coverage", () => {
+    applyPlan([
+      mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 1 }),
+      mkClip({ positionS: 1.03, sourceStartS: 2, sourceEndS: 3 }),
+    ], { origin: "test", segmentBounds: { startS: 0, endS: 2.03 } });
+    expect(listIssues()).toEqual([]);
   });
 
   it("detects anchor drift as a warning", () => {
@@ -202,7 +237,7 @@ describe("validation", () => {
     expect(outOfSeg.length).toBeGreaterThan(0);
   });
 
-  it("flags total duration mismatch as warning when segmentBounds set", () => {
+  it("rejects a trailing gap when segmentBounds is set", () => {
     applyPlan(
       [mkClip({ positionS: 0, sourceStartS: 0, sourceEndS: 3 })],
       {
@@ -212,7 +247,7 @@ describe("validation", () => {
       },
     );
     const outOfSeg = listIssues().filter(
-      (i) => i.type === "out-of-segment" && i.severity === "warning",
+      (i) => i.type === "out-of-segment" && i.severity === "error",
     );
     expect(outOfSeg.length).toBeGreaterThan(0);
   });
@@ -313,6 +348,13 @@ describe("reset", () => {
 
 describe("media-duration validation", () => {
   beforeEach(() => reset());
+
+  it.each([1, 1.01])("rejects clips starting at or beyond EOF despite end tolerance (%ss)", (startS) => {
+    applyPlan([mkClip({ positionS: 0, sourceStartS: startS, sourceEndS: startS + 0.01 })], { origin: "test" });
+    const issues = validateState(get(), new Map([[SRC, 1]]));
+    expect(issues).toContainEqual(expect.objectContaining({ type: "source-bounds", severity: "error" }));
+    expect(listIssues()).toEqual([]);
+  });
 
   it("flags a clip whose source range reaches past end-of-file as an error", () => {
     const EOF_SRC = "/tmp/eof-video.mp4";

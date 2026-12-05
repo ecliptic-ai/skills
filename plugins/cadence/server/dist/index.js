@@ -3219,11 +3219,11 @@ var require_utils = __commonJS({
       output.address = address.join("");
       return output;
     }
-    function normalizeIPv6(host) {
-      if (findToken(host, ":") < 2) {
-        return { host, isIPV6: false };
+    function normalizeIPv6(host2) {
+      if (findToken(host2, ":") < 2) {
+        return { host: host2, isIPV6: false };
       }
-      const ipv63 = getIPV6(host);
+      const ipv63 = getIPV6(host2);
       if (!ipv63.error) {
         let newHost = ipv63.address;
         let escapedHost = ipv63.address;
@@ -3233,7 +3233,7 @@ var require_utils = __commonJS({
         }
         return { host: newHost, isIPV6: true, escapedHost };
       } else {
-        return { host, isIPV6: false };
+        return { host: host2, isIPV6: false };
       }
     }
     function findToken(str, token) {
@@ -3321,10 +3321,10 @@ var require_utils = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host, isIP2) {
+    function reescapeHostDelimiters(host2, isIP2) {
       const re = isIP2 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
-      return host.replace(re, (ch) => HOST_DELIMS[ch]);
+      return host2.replace(re, (ch) => HOST_DELIMS[ch]);
     }
     function normalizePercentEncoding(input, decodeUnreserved = false) {
       if (input.indexOf("%") === -1) {
@@ -3397,16 +3397,16 @@ var require_utils = __commonJS({
         uriTokens.push("@");
       }
       if (component.host !== void 0) {
-        let host = unescape(component.host);
-        if (!isIPv4(host)) {
-          const ipV6res = normalizeIPv6(host);
+        let host2 = unescape(component.host);
+        if (!isIPv4(host2)) {
+          const ipV6res = normalizeIPv6(host2);
           if (ipV6res.isIPV6 === true) {
-            host = `[${ipV6res.escapedHost}]`;
+            host2 = `[${ipV6res.escapedHost}]`;
           } else {
-            host = reescapeHostDelimiters(host, false);
+            host2 = reescapeHostDelimiters(host2, false);
           }
         }
-        uriTokens.push(host);
+        uriTokens.push(host2);
       }
       if (typeof component.port === "number" || typeof component.port === "string") {
         uriTokens.push(":");
@@ -7735,10 +7735,10 @@ var require_retry3 = __commonJS({
       if (!await shouldRetryFn(err2)) {
         return { shouldRetry: false, config: err2.config };
       }
-      const delay3 = getNextRetryDelay(config2);
+      const delay4 = getNextRetryDelay(config2);
       err2.config.retryConfig.currentRetryAttempt += 1;
-      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay3) : new Promise((resolve8) => {
-        setTimeout(resolve8, delay3);
+      const backoff = config2.retryBackoff ? config2.retryBackoff(err2, delay4) : new Promise((resolve8) => {
+        setTimeout(resolve8, delay4);
       });
       if (config2.onRetryAttempt) {
         await config2.onRetryAttempt(err2);
@@ -8836,13 +8836,13 @@ var require_dist3 = __commonJS({
         this.proxy = typeof proxy === "string" ? new url_1.URL(proxy) : proxy;
         this.proxyHeaders = opts?.headers ?? {};
         debug("Creating new HttpsProxyAgent instance: %o", this.proxy.href);
-        const host = (this.proxy.hostname || this.proxy.host).replace(/^\[|\]$/g, "");
+        const host2 = (this.proxy.hostname || this.proxy.host).replace(/^\[|\]$/g, "");
         const port = this.proxy.port ? parseInt(this.proxy.port, 10) : this.proxy.protocol === "https:" ? 443 : 80;
         this.connectOpts = {
           // Attempt to negotiate http/1.1 for proxy servers that support http/2
           ALPNProtocols: ["http/1.1"],
           ...opts ? omit2(opts, "headers") : null,
-          host,
+          host: host2,
           port
         };
       }
@@ -8864,14 +8864,14 @@ var require_dist3 = __commonJS({
           socket = net.connect(this.connectOpts);
         }
         const headers = typeof this.proxyHeaders === "function" ? this.proxyHeaders() : { ...this.proxyHeaders };
-        const host = net.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
-        let payload = `CONNECT ${host}:${opts.port} HTTP/1.1\r
+        const host2 = net.isIPv6(opts.host) ? `[${opts.host}]` : opts.host;
+        let payload = `CONNECT ${host2}:${opts.port} HTTP/1.1\r
 `;
         if (proxy.username || proxy.password) {
           const auth = `${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`;
           headers["Proxy-Authorization"] = `Basic ${Buffer.from(auth).toString("base64")}`;
         }
-        headers.Host = `${host}:${opts.port}`;
+        headers.Host = `${host2}:${opts.port}`;
         if (!headers["Proxy-Connection"]) {
           headers["Proxy-Connection"] = this.keepAlive ? "Keep-Alive" : "close";
         }
@@ -13723,29 +13723,29 @@ var require_node_domexception = __commonJS({
 // node_modules/fetch-blob/from.js
 import { statSync as statSync2, createReadStream as createReadStream2, promises as fs2 } from "node:fs";
 import { basename } from "node:path";
-var import_node_domexception, stat, blobFromSync, blobFrom, fileFrom, fileFromSync, fromBlob, fromFile, BlobDataItem;
+var import_node_domexception, stat2, blobFromSync, blobFrom, fileFrom, fileFromSync, fromBlob, fromFile, BlobDataItem;
 var init_from = __esm({
   "node_modules/fetch-blob/from.js"() {
     import_node_domexception = __toESM(require_node_domexception(), 1);
     init_file();
     init_fetch_blob();
-    ({ stat } = fs2);
+    ({ stat: stat2 } = fs2);
     blobFromSync = (path10, type) => fromBlob(statSync2(path10), path10, type);
-    blobFrom = (path10, type) => stat(path10).then((stat5) => fromBlob(stat5, path10, type));
-    fileFrom = (path10, type) => stat(path10).then((stat5) => fromFile(stat5, path10, type));
+    blobFrom = (path10, type) => stat2(path10).then((stat6) => fromBlob(stat6, path10, type));
+    fileFrom = (path10, type) => stat2(path10).then((stat6) => fromFile(stat6, path10, type));
     fileFromSync = (path10, type) => fromFile(statSync2(path10), path10, type);
-    fromBlob = (stat5, path10, type = "") => new fetch_blob_default([new BlobDataItem({
+    fromBlob = (stat6, path10, type = "") => new fetch_blob_default([new BlobDataItem({
       path: path10,
-      size: stat5.size,
-      lastModified: stat5.mtimeMs,
+      size: stat6.size,
+      lastModified: stat6.mtimeMs,
       start: 0
     })], { type });
-    fromFile = (stat5, path10, type = "") => new file_default([new BlobDataItem({
+    fromFile = (stat6, path10, type = "") => new file_default([new BlobDataItem({
       path: path10,
-      size: stat5.size,
-      lastModified: stat5.mtimeMs,
+      size: stat6.size,
+      lastModified: stat6.mtimeMs,
       start: 0
-    })], basename(path10), { type, lastModified: stat5.mtimeMs });
+    })], basename(path10), { type, lastModified: stat6.mtimeMs });
     BlobDataItem = class _BlobDataItem {
       #path;
       #start;
@@ -13768,7 +13768,7 @@ var init_from = __esm({
         });
       }
       async *stream() {
-        const { mtimeMs } = await stat(this.#path);
+        const { mtimeMs } = await stat2(this.#path);
         if (mtimeMs > this.lastModified) {
           throw new import_node_domexception.default("The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired.", "NotReadableError");
         }
@@ -16291,7 +16291,7 @@ var require_bignumber = __commonJS({
             return arr.reverse();
           }
           return function(str, baseIn, baseOut, sign, callerIsToString) {
-            var alphabet, d, e2, k, r2, x2, xc, y, i3 = str.indexOf("."), dp = DECIMAL_PLACES, rm2 = ROUNDING_MODE;
+            var alphabet, d, e2, k, r2, x2, xc, y, i3 = str.indexOf("."), dp = DECIMAL_PLACES, rm3 = ROUNDING_MODE;
             if (i3 >= 0) {
               k = POW_PRECISION;
               POW_PRECISION = 0;
@@ -16317,7 +16317,7 @@ var require_bignumber = __commonJS({
               x2.c = xc;
               x2.e = e2;
               x2.s = sign;
-              x2 = div(x2, y, dp, rm2, baseOut);
+              x2 = div(x2, y, dp, rm3, baseOut);
               xc = x2.c;
               r2 = x2.r;
               e2 = x2.e;
@@ -16326,7 +16326,7 @@ var require_bignumber = __commonJS({
             i3 = xc[d];
             k = baseOut / 2;
             r2 = r2 || d < 0 || xc[d + 1] != null;
-            r2 = rm2 < 4 ? (i3 != null || r2) && (rm2 == 0 || rm2 == (x2.s < 0 ? 3 : 2)) : i3 > k || i3 == k && (rm2 == 4 || r2 || rm2 == 6 && xc[d - 1] & 1 || rm2 == (x2.s < 0 ? 8 : 7));
+            r2 = rm3 < 4 ? (i3 != null || r2) && (rm3 == 0 || rm3 == (x2.s < 0 ? 3 : 2)) : i3 > k || i3 == k && (rm3 == 4 || r2 || rm3 == 6 && xc[d - 1] & 1 || rm3 == (x2.s < 0 ? 8 : 7));
             if (d < 1 || !xc[0]) {
               str = r2 ? toFixedPoint(alphabet.charAt(1), -dp, alphabet.charAt(0)) : alphabet.charAt(0);
             } else {
@@ -16384,7 +16384,7 @@ var require_bignumber = __commonJS({
             }
             for (; !a2[0] && a2.length > 1; a2.splice(0, 1)) ;
           }
-          return function(x2, y, dp, rm2, base) {
+          return function(x2, y, dp, rm3, base) {
             var cmp, e2, i3, more, n2, prod, prodL, q, qc, rem, remL, rem0, xi, xL, yc0, yL, yz, s2 = x2.s == y.s ? 1 : -1, xc = x2.c, yc = y.c;
             if (!xc || !xc[0] || !yc || !yc[0]) {
               return new BigNumber2(
@@ -16481,7 +16481,7 @@ var require_bignumber = __commonJS({
             }
             if (base == BASE) {
               for (i3 = 1, s2 = qc[0]; s2 >= 10; s2 /= 10, i3++) ;
-              round(q, dp + (q.e = i3 + e2 * LOG_BASE - 1) + 1, rm2, more);
+              round(q, dp + (q.e = i3 + e2 * LOG_BASE - 1) + 1, rm3, more);
             } else {
               q.e = e2;
               q.r = +more;
@@ -16489,10 +16489,10 @@ var require_bignumber = __commonJS({
             return q;
           };
         })();
-        function format2(n2, i3, rm2, id) {
+        function format2(n2, i3, rm3, id) {
           var c0, e2, ne, len, str;
-          if (rm2 == null) rm2 = ROUNDING_MODE;
-          else intCheck(rm2, 0, 8);
+          if (rm3 == null) rm3 = ROUNDING_MODE;
+          else intCheck(rm3, 0, 8);
           if (!n2.c) return n2.toString();
           c0 = n2.c[0];
           ne = n2.e;
@@ -16500,7 +16500,7 @@ var require_bignumber = __commonJS({
             str = coeffToString(n2.c);
             str = id == 1 || id == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str, ne) : toFixedPoint(str, ne, "0");
           } else {
-            n2 = round(new BigNumber2(n2), i3, rm2);
+            n2 = round(new BigNumber2(n2), i3, rm3);
             e2 = n2.e;
             str = coeffToString(n2.c);
             len = str.length;
@@ -16573,7 +16573,7 @@ var require_bignumber = __commonJS({
             x2.c = x2.e = null;
           };
         })();
-        function round(x2, sd, rm2, r2) {
+        function round(x2, sd, rm3, r2) {
           var d, i3, j, k, n2, ni, rd, xc = x2.c, pows10 = POWS_TEN;
           if (xc) {
             out: {
@@ -16608,8 +16608,8 @@ var require_bignumber = __commonJS({
               // The expression  n % pows10[d - j - 1]  returns all digits of n to the right
               // of the digit at j, e.g. if n is 908714 and j is 2, the expression gives 714.
               xc[ni + 1] != null || (j < 0 ? n2 : n2 % pows10[d - j - 1]);
-              r2 = rm2 < 4 ? (rd || r2) && (rm2 == 0 || rm2 == (x2.s < 0 ? 3 : 2)) : rd > 5 || rd == 5 && (rm2 == 4 || r2 || rm2 == 6 && // Check whether the digit to the left of the rounding digit is odd.
-              (i3 > 0 ? j > 0 ? n2 / pows10[d - j] : 0 : xc[ni - 1]) % 10 & 1 || rm2 == (x2.s < 0 ? 8 : 7));
+              r2 = rm3 < 4 ? (rd || r2) && (rm3 == 0 || rm3 == (x2.s < 0 ? 3 : 2)) : rd > 5 || rd == 5 && (rm3 == 4 || r2 || rm3 == 6 && // Check whether the digit to the left of the rounding digit is odd.
+              (i3 > 0 ? j > 0 ? n2 / pows10[d - j] : 0 : xc[ni - 1]) % 10 & 1 || rm3 == (x2.s < 0 ? 8 : 7));
               if (sd < 1 || !xc[0]) {
                 xc.length = 0;
                 if (r2) {
@@ -16674,13 +16674,13 @@ var require_bignumber = __commonJS({
         P.comparedTo = function(y, b) {
           return compare(this, new BigNumber2(y, b));
         };
-        P.decimalPlaces = P.dp = function(dp, rm2) {
+        P.decimalPlaces = P.dp = function(dp, rm3) {
           var c3, n2, v, x2 = this;
           if (dp != null) {
             intCheck(dp, 0, MAX);
-            if (rm2 == null) rm2 = ROUNDING_MODE;
-            else intCheck(rm2, 0, 8);
-            return round(new BigNumber2(x2), dp + x2.e + 1, rm2);
+            if (rm3 == null) rm3 = ROUNDING_MODE;
+            else intCheck(rm3, 0, 8);
+            return round(new BigNumber2(x2), dp + x2.e + 1, rm3);
           }
           if (!(c3 = x2.c)) return null;
           n2 = ((v = c3.length - 1) - bitFloor(this.e / LOG_BASE)) * LOG_BASE;
@@ -16763,11 +16763,11 @@ var require_bignumber = __commonJS({
           if (nIsNeg) y = ONE.div(y);
           return m2 ? y.mod(m2) : k ? round(y, POW_PRECISION, ROUNDING_MODE, more) : y;
         };
-        P.integerValue = function(rm2) {
+        P.integerValue = function(rm3) {
           var n2 = new BigNumber2(this);
-          if (rm2 == null) rm2 = ROUNDING_MODE;
-          else intCheck(rm2, 0, 8);
-          return round(n2, n2.e + 1, rm2);
+          if (rm3 == null) rm3 = ROUNDING_MODE;
+          else intCheck(rm3, 0, 8);
+          return round(n2, n2.e + 1, rm3);
         };
         P.isEqualTo = P.eq = function(y, b) {
           return compare(this, new BigNumber2(y, b)) === 0;
@@ -16994,13 +16994,13 @@ var require_bignumber = __commonJS({
           }
           return normalise(y, xc, ye);
         };
-        P.precision = P.sd = function(sd, rm2) {
+        P.precision = P.sd = function(sd, rm3) {
           var c3, n2, v, x2 = this;
           if (sd != null && sd !== !!sd) {
             intCheck(sd, 1, MAX);
-            if (rm2 == null) rm2 = ROUNDING_MODE;
-            else intCheck(rm2, 0, 8);
-            return round(new BigNumber2(x2), sd, rm2);
+            if (rm3 == null) rm3 = ROUNDING_MODE;
+            else intCheck(rm3, 0, 8);
+            return round(new BigNumber2(x2), sd, rm3);
           }
           if (!(c3 = x2.c)) return null;
           v = c3.length - 1;
@@ -17070,36 +17070,36 @@ var require_bignumber = __commonJS({
           }
           return round(r2, r2.e + DECIMAL_PLACES + 1, ROUNDING_MODE, m2);
         };
-        P.toExponential = function(dp, rm2) {
+        P.toExponential = function(dp, rm3) {
           if (dp != null) {
             intCheck(dp, 0, MAX);
             dp++;
           }
-          return format2(this, dp, rm2, 1);
+          return format2(this, dp, rm3, 1);
         };
-        P.toFixed = function(dp, rm2) {
+        P.toFixed = function(dp, rm3) {
           if (dp != null) {
             intCheck(dp, 0, MAX);
             dp = dp + this.e + 1;
           }
-          return format2(this, dp, rm2);
+          return format2(this, dp, rm3);
         };
-        P.toFormat = function(dp, rm2, format3) {
+        P.toFormat = function(dp, rm3, format3) {
           var str, x2 = this;
           if (format3 == null) {
-            if (dp != null && rm2 && typeof rm2 == "object") {
-              format3 = rm2;
-              rm2 = null;
+            if (dp != null && rm3 && typeof rm3 == "object") {
+              format3 = rm3;
+              rm3 = null;
             } else if (dp && typeof dp == "object") {
               format3 = dp;
-              dp = rm2 = null;
+              dp = rm3 = null;
             } else {
               format3 = FORMAT;
             }
           } else if (typeof format3 != "object") {
             throw Error(bignumberError + "Argument not an object: " + format3);
           }
-          str = x2.toFixed(dp, rm2);
+          str = x2.toFixed(dp, rm3);
           if (x2.c) {
             var i3, arr = str.split("."), g1 = +format3.groupSize, g2 = +format3.secondaryGroupSize, groupSeparator = format3.groupSeparator || "", intPart = arr[0], fractionPart = arr[1], isNeg = x2.s < 0, intDigits = isNeg ? intPart.slice(1) : intPart, len = intDigits.length;
             if (g2) {
@@ -17167,9 +17167,9 @@ var require_bignumber = __commonJS({
         P.toNumber = function() {
           return +valueOf(this);
         };
-        P.toPrecision = function(sd, rm2) {
+        P.toPrecision = function(sd, rm3) {
           if (sd != null) intCheck(sd, 1, MAX);
-          return format2(this, sd, rm2, 2);
+          return format2(this, sd, rm3, 2);
         };
         P.toString = function(b) {
           var str, n2 = this, s2 = n2.s, e2 = n2.e;
@@ -24732,8 +24732,8 @@ var require_googleauth = __commonJS({
           }
           throw err2;
         }
-        const readStream = fs4.createReadStream(filePath);
-        return this.fromStream(readStream, options);
+        const readStream2 = fs4.createReadStream(filePath);
+        return this.fromStream(readStream2, options);
       }
       /**
        * Create a credentials instance using a given impersonated input options.
@@ -27845,7 +27845,7 @@ var require_websocket = __commonJS({
     var http3 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes, createHash } = __require("crypto");
+    var { randomBytes, createHash: createHash3 } = __require("crypto");
     var { Duplex: Duplex5, Readable: Readable6 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -28513,7 +28513,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -28882,7 +28882,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter2 = __require("events");
     var http3 = __require("http");
     var { Duplex: Duplex5 } = __require("stream");
-    var { createHash } = __require("crypto");
+    var { createHash: createHash3 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -29189,7 +29189,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -60776,9 +60776,6 @@ var sourceDurations = /* @__PURE__ */ new Map();
 function registerSourceDuration(path10, durationS) {
   sourceDurations.set(path10, durationS);
 }
-function knownSourceDuration(path10) {
-  return sourceDurations.get(path10);
-}
 var state = {
   clips: [],
   audio: null,
@@ -60935,7 +60932,10 @@ function hasErrors() {
 function revalidate() {
   state.issues = validateState(state);
 }
-function validateState(candidate) {
+function outsideTolerance(timeS, expectedS) {
+  return timeS < expectedS - TOLERANCE_S || timeS > expectedS + TOLERANCE_S;
+}
+function validateState(candidate, durations = sourceDurations) {
   const issues = [];
   const clips = candidate.clips;
   for (const c3 of clips) {
@@ -60955,8 +60955,15 @@ function validateState(candidate) {
         message: `${c3.id}: source.endS (${c3.source.endS.toFixed(3)}) must exceed source.startS (${c3.source.startS.toFixed(3)})`
       });
     }
-    const mediaDuration = sourceDurations.get(c3.source.path);
-    if (mediaDuration !== void 0 && c3.source.endS > mediaDuration + TOLERANCE_S) {
+    const mediaDuration = durations.get(c3.source.path);
+    if (mediaDuration !== void 0 && c3.source.startS >= mediaDuration) {
+      issues.push({
+        type: "source-bounds",
+        severity: "error",
+        affectedClipIds: [c3.id],
+        message: `${c3.id}: source.startS (${c3.source.startS.toFixed(3)}s) is at or beyond media duration (${mediaDuration.toFixed(3)}s)`
+      });
+    } else if (mediaDuration !== void 0 && c3.source.endS > mediaDuration + TOLERANCE_S) {
       issues.push({
         type: "source-bounds",
         severity: "error",
@@ -60997,52 +61004,67 @@ function validateState(candidate) {
       }
     }
   }
+  if (!clips.length) return issues;
+  const first = clips[0];
+  if (first.positionS > TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "error",
+      affectedClipIds: [first.id],
+      message: `${first.id}: first clip starts at ${first.positionS.toFixed(3)}s, leaving a gap at the timeline origin`,
+      deltaS: first.positionS
+    });
+  }
+  let concatEndS = first.durationS;
   for (let i3 = 0; i3 < clips.length - 1; i3++) {
     const a2 = clips[i3];
     const b = clips[i3 + 1];
     const aEnd = a2.positionS + a2.durationS;
-    const gap = b.positionS - aEnd;
-    if (gap < -TOLERANCE_S) {
+    const adjacentGap = b.positionS - aEnd;
+    const drift = b.positionS - concatEndS;
+    if (outsideTolerance(b.positionS, aEnd)) {
+      const type = adjacentGap > 0 ? "gap" : "overlap";
       issues.push({
-        type: "overlap",
+        type,
         severity: "error",
         affectedClipIds: [a2.id, b.id],
-        message: `${a2.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s \u2014 overlap ${(-gap).toFixed(3)}s`,
-        deltaS: -gap
+        message: `${a2.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s \u2014 ${type} ${Math.abs(adjacentGap).toFixed(3)}s`,
+        deltaS: Math.abs(adjacentGap)
       });
-    } else if (gap > TOLERANCE_S) {
+    } else if (outsideTolerance(b.positionS, concatEndS)) {
+      const type = drift > 0 ? "gap" : "overlap";
       issues.push({
-        type: "gap",
-        severity: "warning",
-        affectedClipIds: [a2.id, b.id],
-        message: `${a2.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s \u2014 gap ${gap.toFixed(3)}s`,
-        deltaS: gap
+        type,
+        severity: "error",
+        affectedClipIds: [b.id],
+        message: `${b.id}: accumulated ${type} places the clip at ${b.positionS.toFixed(3)}s, but concatenation places it at ${concatEndS.toFixed(3)}s`,
+        deltaS: Math.abs(drift)
       });
     }
+    concatEndS += b.durationS;
   }
-  if (candidate.segmentBounds && clips.length > 0) {
-    const expectedDuration = candidate.segmentBounds.endS - candidate.segmentBounds.startS;
-    const first = clips[0];
-    const last = clips[clips.length - 1];
-    const lastEnd = last.positionS + last.durationS;
-    if (first.positionS > TOLERANCE_S) {
-      issues.push({
-        type: "out-of-segment",
-        severity: "error",
-        affectedClipIds: [first.id],
-        message: `${first.id}: first clip starts at ${first.positionS.toFixed(3)}s, not 0 (segment origin)`,
-        deltaS: first.positionS
-      });
-    }
-    if (Math.abs(lastEnd - expectedDuration) > TOLERANCE_S) {
-      issues.push({
-        type: "out-of-segment",
-        severity: "warning",
-        affectedClipIds: [last.id],
-        message: `timeline duration ${lastEnd.toFixed(3)}s doesn't match segment duration ${expectedDuration.toFixed(3)}s`,
-        deltaS: lastEnd - expectedDuration
-      });
-    }
+  const last = clips[clips.length - 1];
+  const lastEnd = last.positionS + last.durationS;
+  const segment = candidate.segmentBounds;
+  const segmentDurationS = segment ? segment.endS - segment.startS : 0;
+  const requiredDurationS = Math.max(segmentDurationS, candidate.audio?.durationS ?? 0);
+  const coveredS = Math.min(lastEnd, concatEndS);
+  if (requiredDurationS > coveredS + TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "error",
+      affectedClipIds: [last.id],
+      message: `clips cover only ${coveredS.toFixed(3)}s of the selected ${requiredDurationS.toFixed(3)}s (last clip ends at ${lastEnd.toFixed(3)}s, concatenated duration ${concatEndS.toFixed(3)}s)`,
+      deltaS: coveredS - requiredDurationS
+    });
+  } else if (segment && lastEnd > segmentDurationS + TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "warning",
+      affectedClipIds: [last.id],
+      message: `timeline duration ${lastEnd.toFixed(3)}s exceeds segment duration ${segmentDurationS.toFixed(3)}s`,
+      deltaS: lastEnd - segmentDurationS
+    });
   }
   return issues;
 }
@@ -61050,6 +61072,86 @@ function validateState(candidate) {
 // src/sensors/audio.ts
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { dirname as dirname2, resolve as resolve2 } from "node:path";
+
+// src/sensors/stream.ts
+import { stat } from "node:fs/promises";
+var lastProbe = /* @__PURE__ */ new Map();
+async function fileStamp(path10) {
+  const info = await stat(path10, { bigint: true }).catch(() => void 0);
+  if (info?.isFile()) return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+}
+async function probeStream(path10, kind) {
+  const stamp = await fileStamp(path10);
+  const cached2 = lastProbe.get(kind);
+  if (stamp && cached2?.path === path10 && cached2.stamp === stamp) return cached2.result;
+  const result = await readStream(path10, kind);
+  if (stamp) {
+    if (await fileStamp(path10) !== stamp) throw new Error(`The ${kind} file changed while probing ${path10}`);
+    lastProbe.set(kind, { path: path10, stamp, result });
+  }
+  return result;
+}
+async function readStream(path10, kind) {
+  const selector = kind === "video" ? "v:0" : "a:0";
+  const probe = await execa("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    selector,
+    "-show_entries",
+    "stream=time_base,start_time,duration,width,height,r_frame_rate,codec_name:stream_tags=DURATION:format=duration,nb_streams",
+    "-of",
+    "json",
+    path10
+  ], { reject: false });
+  if (probe.failed) throw new Error(`Cannot probe ${kind} file ${path10}: ${probe.stderr || probe.shortMessage}`);
+  const { streams, format: format2 } = JSON.parse(probe.stdout);
+  const stream = streams?.[0];
+  if (!stream) throw new Error(`No ${kind} stream in ${path10}`);
+  const durationS = Number(stream.duration);
+  if (Number.isFinite(durationS) && durationS > 0) return { stream, durationS };
+  const tagged = /^(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(stream.tags?.DURATION ?? "");
+  const startsAtZero = Number(stream.start_time) === 0;
+  if (tagged && startsAtZero) {
+    const seconds = Number(tagged[1]) * 3600 + Number(tagged[2]) * 60 + Number(tagged[3]);
+    if (Number.isFinite(seconds) && seconds > 0) return { stream, durationS: seconds };
+  }
+  if (kind === "audio" && startsAtZero && format2?.nb_streams === 1) {
+    const seconds = Number(format2.duration);
+    if (Number.isFinite(seconds) && seconds > 0) return { stream, durationS: seconds };
+  }
+  const packets = execa("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    selector,
+    "-show_entries",
+    "packet=pts,duration",
+    "-of",
+    "csv=p=0",
+    path10
+  ], { buffer: false });
+  let firstPts = Infinity;
+  let endPts = -Infinity;
+  let totalPacketTicks = 0;
+  for await (const line of packets) {
+    const [pts, duration3] = line.split(",");
+    const start = Number.parseInt(pts, 10);
+    const ticks = Number.parseInt(duration3, 10);
+    totalPacketTicks += ticks;
+    if (!Number.isFinite(start)) continue;
+    firstPts = Math.min(firstPts, start);
+    endPts = Math.max(endPts, start + (Number.isFinite(ticks) ? ticks : 0));
+  }
+  await packets;
+  const durationTicks = Number.isFinite(firstPts) ? endPts - firstPts : totalPacketTicks;
+  const [num, den] = String(stream.time_base).split("/").map(Number);
+  const packetDurationS = durationTicks * num / den;
+  if (Number.isFinite(packetDurationS) && packetDurationS > 0) return { stream, durationS: packetDurationS };
+  throw new Error(`Cannot determine ${kind} stream duration for ${path10}`);
+}
+
+// src/sensors/audio.ts
 var __dirname = dirname2(fileURLToPath3(import.meta.url));
 var BEATS_SCRIPT = process.env.BEATS_SCRIPT || resolve2(__dirname, "../../python/beats.py");
 var PYTHON = process.env.PYTHON_BIN || resolve2(__dirname, "../../python/venv/bin/python3");
@@ -61078,71 +61180,15 @@ function nearestBeat(beats, t2) {
   return best;
 }
 async function getDuration(audioPath) {
-  const probe = await execa("ffprobe", [
-    "-v",
-    "error",
-    "-select_streams",
-    "a:0",
-    "-show_entries",
-    "stream=duration:stream_tags=DURATION:format=duration,nb_streams",
-    "-of",
-    "json",
-    audioPath
-  ], { reject: false });
-  if (probe.failed) throw new Error(`Cannot probe audio file ${audioPath}: ${probe.stderr || probe.shortMessage}`);
-  const { streams, format: format2 } = JSON.parse(probe.stdout);
-  if (!streams?.length) throw new Error(`No audio stream in ${audioPath}`);
-  const durationS = Number(streams[0].duration ?? (format2?.nb_streams === 1 ? format2.duration : void 0));
-  if (Number.isFinite(durationS) && durationS > 0) return durationS;
-  const tagged = /^(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(streams[0].tags?.DURATION ?? "");
-  if (tagged) {
-    const seconds = Number(tagged[1]) * 3600 + Number(tagged[2]) * 60 + Number(tagged[3]);
-    if (seconds > 0 && Number.isFinite(seconds)) return seconds;
-  }
-  const packets = execa("ffprobe", [
-    "-v",
-    "error",
-    "-select_streams",
-    "a:0",
-    "-show_entries",
-    "packet=pts_time,duration_time",
-    "-of",
-    "csv=p=0",
-    audioPath
-  ], { buffer: false });
-  let firstS = Infinity;
-  let endS = -Infinity;
-  for await (const line of packets) {
-    const [pts, duration3] = line.split(",");
-    const ptsS = Number.parseFloat(pts);
-    const packetDurationS = Number.parseFloat(duration3);
-    if (!Number.isFinite(ptsS)) continue;
-    firstS = Math.min(firstS, ptsS);
-    endS = Math.max(endS, ptsS + (Number.isFinite(packetDurationS) ? packetDurationS : 0));
-  }
-  await packets;
-  if (endS > firstS) return endS - firstS;
-  throw new Error(`Cannot determine audio stream duration for ${audioPath}`);
+  return (await probeStream(audioPath, "audio")).durationS;
 }
 
 // src/sensors/video.ts
 async function getMetadata(videoPath) {
-  const { stdout } = await execa("ffprobe", [
-    "-v",
-    "error",
-    "-select_streams",
-    "v:0",
-    "-show_entries",
-    "stream=width,height,r_frame_rate,codec_name:format=duration",
-    "-of",
-    "json",
-    videoPath
-  ]);
-  const data = JSON.parse(stdout);
-  const stream = data.streams[0];
+  const { stream, durationS } = await probeStream(videoPath, "video");
   const [num, den] = String(stream.r_frame_rate).split("/").map(Number);
   return {
-    durationS: parseFloat(data.format.duration),
+    durationS,
     fps: den ? num / den : num,
     width: stream.width,
     height: stream.height,
@@ -61151,7 +61197,7 @@ async function getMetadata(videoPath) {
 }
 
 // src/sensors/reason.ts
-import { mkdir as mkdir3, readFile as readFile2, writeFile as writeFile5 } from "node:fs/promises";
+import { mkdir as mkdir3, readFile as readFile2, writeFile as writeFile6 } from "node:fs/promises";
 import { dirname as dirname6, resolve as resolve6 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 
@@ -61165,7 +61211,7 @@ import { Readable as Readable5 } from "node:stream";
 import { finished as finished7 } from "node:stream/promises";
 
 // node_modules/ws/wrapper.mjs
-var import_stream3 = __toESM(require_stream(), 1);
+var import_stream5 = __toESM(require_stream(), 1);
 var import_extension = __toESM(require_extension(), 1);
 var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
 var import_receiver = __toESM(require_receiver(), 1);
@@ -77634,8 +77680,8 @@ function retryIntervalFromResponse(res) {
   }
   return 0;
 }
-async function delay(delay3) {
-  return new Promise((resolve8) => setTimeout(resolve8, delay3));
+async function delay(delay4) {
+  return new Promise((resolve8) => setTimeout(resolve8, delay4));
 }
 var gt = typeof globalThis === "undefined" ? null : globalThis;
 var webWorkerLike = typeof gt === "object" && gt != null && "importScripts" in gt && typeof gt["importScripts"] === "function";
@@ -83596,14 +83642,91 @@ async function saveProposal(sessionId, plan) {
 }
 
 // src/files.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { readFile, stat as stat3, mkdir as mkdir2, rename, rm, writeFile as writeFile3 } from "node:fs/promises";
-import { basename as basename3, dirname as dirname4, resolve as resolve4 } from "node:path";
+import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
+import { readFile, stat as stat4, rename as rename2, rm as rm2, writeFile as writeFile4 } from "node:fs/promises";
+import { basename as basename4, dirname as dirname4, resolve as resolve4 } from "node:path";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
+
+// src/inventory-lock.ts
+import { createHash } from "node:crypto";
+import { mkdir as mkdir2, mkdtemp, readdir, rename, rm, rmdir, unlink, writeFile as writeFile3 } from "node:fs/promises";
+import { hostname as hostname3 } from "node:os";
+import { basename as basename3, join } from "node:path";
+import { setTimeout as delay3 } from "node:timers/promises";
+var host = createHash("sha256").update(hostname3()).digest("hex");
+var processRef = `${host}.${process.pid}`;
+function mayBeRunning(ref) {
+  const [machine, pid] = ref.split(".");
+  if (machine !== host) return true;
+  try {
+    process.kill(Number(pid), 0);
+    return true;
+  } catch (error51) {
+    return error51.code !== "ESRCH";
+  }
+}
+var codeOf = (error51) => error51.code;
+async function release(lock, marker) {
+  if (marker) {
+    try {
+      await unlink(join(lock, marker));
+    } catch (error51) {
+      if (codeOf(error51) !== "ENOENT") throw error51;
+    }
+  }
+  try {
+    await rmdir(lock);
+  } catch (error51) {
+    if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(codeOf(error51) ?? "")) throw error51;
+  }
+}
+async function withInventoryLock(directory, change) {
+  await mkdir2(directory, { recursive: true });
+  const lock = join(directory, "gemini-files.lock");
+  const staged = await mkdtemp(join(directory, ".gemini-lock-"));
+  const marker = `${processRef}.${basename3(staged)}`;
+  let acquired = false;
+  try {
+    await writeFile3(join(staged, marker), "");
+    const deadline = Date.now() + 15e3;
+    while (!acquired) {
+      try {
+        await rename(staged, lock);
+        acquired = true;
+      } catch (error51) {
+        if (!["ENOTEMPTY", "EEXIST", "EPERM", "EACCES"].includes(codeOf(error51) ?? "")) throw error51;
+        let entries;
+        try {
+          entries = await readdir(lock);
+        } catch (readError) {
+          if (codeOf(readError) === "ENOENT") {
+            if (Date.now() >= deadline) throw error51;
+            continue;
+          }
+          throw readError;
+        }
+        const owner = entries[0];
+        if (entries.length === 0 || entries.length === 1 && !mayBeRunning(owner)) {
+          await release(lock, owner);
+        } else {
+          if (Date.now() >= deadline) throw new Error(`Timed out waiting for Gemini upload cache lock at ${lock}`);
+          await delay3(10 + Math.random() * 20);
+        }
+      }
+    }
+    return await change();
+  } finally {
+    if (acquired) await release(lock, marker);
+    else await rm(staged, { recursive: true, force: true });
+  }
+}
+
+// src/files.ts
 var __dirname2 = dirname4(fileURLToPath5(import.meta.url));
 var CACHE_DIR = process.env.CACHE_DIR || resolve4(__dirname2, "../.mcp-cache");
 var CACHE_PATH = resolve4(CACHE_DIR, "gemini-files.json");
 var cachedClient = null;
+var credentialId;
 function client() {
   if (!cachedClient) {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -83613,14 +83736,14 @@ function client() {
       );
     }
     cachedClient = new GoogleGenAI2({ apiKey });
+    credentialId = createHash2("sha256").update(apiKey).digest("hex");
   }
   return cachedClient;
 }
 var VIDEO_MIMES = {
   mp4: "video/mp4",
-  mov: "video/quicktime",
-  avi: "video/x-msvideo",
-  mkv: "video/x-matroska",
+  mov: "video/mov",
+  avi: "video/avi",
   webm: "video/webm",
   mpeg: "video/mpeg",
   mpg: "video/mpeg",
@@ -83634,7 +83757,7 @@ var AUDIO_MIMES = {
   aac: "audio/aac",
   ogg: "audio/ogg",
   flac: "audio/flac",
-  m4a: "audio/mp4"
+  m4a: "audio/m4a"
 };
 function detectMimeType(path10, kind) {
   const ext = path10.toLowerCase().split(".").pop() ?? "";
@@ -83647,8 +83770,22 @@ function detectMimeType(path10, kind) {
   }
   return found;
 }
+var ownershipSchema = external_exports.object({
+  credential: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  createTime: external_exports.string().min(1),
+  holders: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}\.[1-9]\d*$/)).nonempty()
+});
+var fileIdSchema = external_exports.string().regex(/^files\/[^\s/]+$/);
+var supersededSchema = external_exports.object({
+  name: fileIdSchema,
+  uri: external_exports.string().min(1),
+  uploadedAtMs: external_exports.number(),
+  ownership: ownershipSchema
+});
 var cacheEntrySchema = external_exports.object({
-  name: external_exports.string().regex(/^files\/[^\s/]+$/),
+  name: fileIdSchema,
+  ownership: ownershipSchema.optional(),
+  superseded: external_exports.array(supersededSchema).optional(),
   uri: external_exports.string().min(1),
   mimeType: external_exports.string().min(1),
   sourcePath: external_exports.string().min(1),
@@ -83669,23 +83806,18 @@ async function loadCache() {
     throw new Error(`Cannot read Gemini upload cache at ${CACHE_PATH}: ${error51 instanceof Error ? error51.message : String(error51)}`, { cause: error51 });
   }
 }
-var saveChain = Promise.resolve();
-function updateCache(edit) {
-  const next = saveChain.then(async () => {
+async function updateCache(edit) {
+  await withInventoryLock(CACHE_DIR, async () => {
     const cache = edit(await loadCache());
     if (!cache) return;
-    await mkdir2(CACHE_DIR, { recursive: true });
     const temp = `${CACHE_PATH}.${randomUUID2()}.tmp`;
     try {
-      await writeFile3(temp, JSON.stringify(cache, null, 2), { flag: "wx", mode: 384 });
-      await rename(temp, CACHE_PATH);
+      await writeFile4(temp, JSON.stringify(cache, null, 2), { flag: "wx", mode: 384 });
+      await rename2(temp, CACHE_PATH);
     } finally {
-      await rm(temp, { force: true });
+      await rm2(temp, { force: true });
     }
   });
-  saveChain = next.catch(() => {
-  });
-  return next;
 }
 var uploadsInProgress = 0;
 async function uploadAndWait(path10, mimeType) {
@@ -83699,32 +83831,40 @@ async function uploadAndWait(path10, mimeType) {
 async function uploadFile(path10, mimeType) {
   const ai = client();
   const absPath = resolve4(path10);
-  const st = await stat3(absPath);
-  const cache = await loadCache();
-  const cached2 = cache?.[absPath];
-  if (cached2 && cached2.sourceSize === st.size && cached2.sourceMtimeMs === st.mtimeMs) {
+  const st = await stat4(absPath);
+  let cached2;
+  let hadCache = false;
+  await updateCache((cache) => {
+    hadCache = cache !== null;
+    const entry2 = cache?.[absPath];
+    if (!entry2 || entry2.sourceSize !== st.size || entry2.sourceMtimeMs !== st.mtimeMs) return null;
+    if (entry2.ownership && entry2.ownership.credential !== credentialId) return null;
+    cached2 = entry2;
+    if (!entry2.ownership || entry2.ownership.holders.includes(processRef)) return null;
+    entry2.ownership.holders = [...entry2.ownership.holders.filter(mayBeRunning), processRef];
+    return cache;
+  });
+  if (cached2) {
     try {
       const remote = await ai.files.get({ name: cached2.name });
       if (remote.state === "ACTIVE") {
-        console.error(`cadence: reusing cached upload ${cached2.name} for ${basename3(absPath)}`);
+        console.error(`cadence: reusing cached upload ${cached2.name} for ${basename4(absPath)}`);
         return { name: cached2.name, uri: cached2.uri, mimeType: cached2.mimeType };
       }
       console.error(
-        `cadence: cached upload ${cached2.name} for ${basename3(absPath)} is ${remote.state}; re-uploading`
+        `cadence: cached upload ${cached2.name} for ${basename4(absPath)} is ${remote.state}; re-uploading`
       );
     } catch (e2) {
       console.error(
-        `cadence: cache verify failed for ${cached2.name} (${e2 instanceof Error ? e2.message : String(e2)}); re-uploading ${basename3(absPath)}`
+        `cadence: cache verify failed for ${cached2.name} (${e2 instanceof Error ? e2.message : String(e2)}); re-uploading ${basename4(absPath)}`
       );
     }
-  } else if (cached2) {
-    console.error(`cadence: ${basename3(absPath)} changed on disk since last upload; re-uploading`);
   }
   const buffer = await readFile(absPath);
   const blob = new Blob([new Uint8Array(buffer)], { type: mimeType });
   let file2 = await ai.files.upload({
     file: blob,
-    config: { displayName: basename3(absPath), mimeType }
+    config: { displayName: basename4(absPath), mimeType }
   });
   while (file2.state === "PROCESSING") {
     await new Promise((r2) => setTimeout(r2, 2e3));
@@ -83743,12 +83883,21 @@ async function uploadFile(path10, mimeType) {
     sourcePath: absPath,
     sourceSize: st.size,
     sourceMtimeMs: st.mtimeMs,
-    uploadedAtMs: Date.now()
+    uploadedAtMs: Date.now(),
+    ownership: file2.createTime ? { credential: credentialId, createTime: file2.createTime, holders: [processRef] } : void 0
   });
   await updateCache((current) => {
-    if (current === null && cache !== null) {
+    if (current === null && hadCache) {
       throw new Error(`Gemini upload cache disappeared during upload: ${CACHE_PATH}`);
     }
+    const previous = current?.[absPath];
+    const cutoff = Date.now() - 48 * 60 * 60 * 1e3;
+    const superseded = (previous?.superseded ?? []).filter((f3) => f3.uploadedAtMs > cutoff);
+    if (previous?.ownership && previous.name !== entry.name && previous.uploadedAtMs > cutoff) {
+      const { name, uri, uploadedAtMs, ownership } = previous;
+      superseded.push({ name, uri, uploadedAtMs, ownership });
+    }
+    if (superseded.length) entry.superseded = superseded;
     return { ...current, [absPath]: entry };
   });
   return result;
@@ -83794,22 +83943,35 @@ async function purgeOrphans(dryRun) {
   if (cache === null) {
     throw new Error(`Missing Gemini upload cache at ${CACHE_PATH}. Use gemini-list-files to inspect remote files.`);
   }
-  const cachedIds = new Set(Object.values(cache).map((e2) => e2.name));
-  if (!dryRun && cachedIds.size === 0) {
+  const entries = Object.values(cache);
+  if (!dryRun && entries.length === 0) {
     throw new Error("The Gemini upload cache is empty. Use gemini-delete-file for individual files.");
+  }
+  const currentIds = new Set(entries.map((entry) => entry.name));
+  const candidates = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    for (const file2 of entry.superseded ?? []) {
+      if (file2.ownership.credential === credentialId && !file2.ownership.holders.some(mayBeRunning)) {
+        candidates.set(file2.name, file2);
+      }
+    }
   }
   const kept = [];
   const orphans = [];
-  for (const f3 of all) {
-    if (cachedIds.has(f3.name)) kept.push(f3.name);
-    else orphans.push(f3);
+  for (const file2 of all) {
+    const candidate = candidates.get(file2.name);
+    if (!currentIds.has(file2.name) && candidate?.uri === file2.uri && candidate.ownership.createTime === file2.createTime) orphans.push(file2);
+    else kept.push(file2.name);
   }
   const deleted = [];
   if (!dryRun) {
-    const ai = client();
-    for (const f3 of orphans) {
-      await ai.files.delete({ name: f3.name });
-      deleted.push(f3.name);
+    for (const file2 of orphans) {
+      try {
+        await client().files.delete({ name: file2.name });
+        deleted.push(file2.name);
+      } catch (error51) {
+        if (error51.status !== 404) throw error51;
+      }
     }
   }
   return { kept, orphans, deleted };
@@ -83822,7 +83984,7 @@ var USE_MINIMAL_THINKING = ["gemini-3.6-flash", "gemini-3.5-flash-lite"].include
 // src/session.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { existsSync, mkdirSync as mkdirSync2 } from "node:fs";
-import { writeFile as writeFile4 } from "node:fs/promises";
+import { writeFile as writeFile5 } from "node:fs/promises";
 import { dirname as dirname5, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 var __dirname3 = dirname5(fileURLToPath6(import.meta.url));
@@ -83855,10 +84017,10 @@ async function openSession(project) {
       {
         type: "video",
         uri: video.uri,
-        mime_type: video.mimeType,
+        mime_type: videoMime,
         ...project.videoResolution ? { resolution: project.videoResolution } : {}
       },
-      { type: "audio", uri: audio.uri, mime_type: audio.mimeType },
+      { type: "audio", uri: audio.uri, mime_type: audioMime },
       { type: "text", text: "These are the project's video and audio sources. Reply: ready." }
     ],
     system_instruction: buildSystemInstruction(project),
@@ -83994,7 +84156,7 @@ async function sendTurn(message, config2 = {}) {
 async function persistSession(session) {
   if (!existsSync(SESSION_DIR)) mkdirSync2(SESSION_DIR, { recursive: true });
   const path10 = resolve5(SESSION_DIR, `${session.id}.json`);
-  await writeFile4(
+  await writeFile5(
     path10,
     JSON.stringify(
       {
@@ -84058,7 +84220,7 @@ async function logTurn(tool, prompt, thoughts, usage, result) {
   await mkdir3(LOGS_DIR, { recursive: true });
   const ts = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
   const path10 = resolve6(LOGS_DIR, `${ts}-${tool}-${randomUUID4()}.json`);
-  await writeFile5(
+  await writeFile6(
     path10,
     JSON.stringify({ ts, tool, prompt, thoughts, usage, result }, null, 2)
   );
@@ -84343,11 +84505,7 @@ Constraints:
     responseJsonSchema: editPlanSchema
   });
   const parsed = parseEvidenceJson(text, session.journalPath);
-  if (knownSourceDuration(session.project.videoPath) === void 0) {
-    const meta3 = await getMetadata(session.project.videoPath);
-    registerSourceDuration(session.project.videoPath, meta3.durationS);
-  }
-  const mediaDurationS = knownSourceDuration(session.project.videoPath);
+  const { durationS: mediaDurationS } = await getMetadata(session.project.videoPath);
   const refinements = await mapLimit(parsed.clips, REFINE_CONCURRENCY, async (c3) => {
     const plannedAnchorS = mmssToSeconds(c3.anchorTimestamp);
     const refinedAnchorS = await refineAnchor(
@@ -84447,10 +84605,7 @@ async function loadPlanFromLog(logPath) {
   if (applied.clips.some((clip) => clip.sourcePath !== sourcePath)) {
     throw new Error(`Invalid plan ${logPath}: all clips must share one video source for rendering.`);
   }
-  if (knownSourceDuration(sourcePath) === void 0) {
-    const meta3 = await getMetadata(sourcePath);
-    registerSourceDuration(sourcePath, meta3.durationS);
-  }
+  const { durationS } = await getMetadata(sourcePath);
   const issues = validateState({
     clips: applied.clips.map((c3, i3) => ({
       id: `clips[${i3}]`,
@@ -84465,7 +84620,7 @@ async function loadPlanFromLog(logPath) {
     planThoughts: null,
     segmentBounds: applied.segmentBounds,
     version: 0
-  });
+  }, /* @__PURE__ */ new Map([[sourcePath, durationS]]));
   const errors = issues.filter((i3) => i3.severity === "error");
   if (errors.length) {
     throw new Error(`Invalid plan ${logPath}: ${errors.map((i3) => i3.message).join("; ")}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
@@ -84475,6 +84630,7 @@ async function loadPlanFromLog(logPath) {
   if (startS >= audioDurationS || endS > audioDurationS + TOLERANCE_S) {
     throw new Error(`Invalid plan ${logPath}: segment [${startS}, ${endS}]s exceeds audio duration ${audioDurationS}s for ${applied.audioPath}.`);
   }
+  registerSourceDuration(sourcePath, durationS);
   const result = applyPlan(applied.clips, {
     origin: `timeline-load-plan:${logPath}`,
     segmentBounds: applied.segmentBounds,
@@ -84506,7 +84662,7 @@ function planEdit(stylePrompt) {
 }
 
 // src/render/ffmpeg.ts
-import { stat as stat4 } from "node:fs/promises";
+import { stat as stat5 } from "node:fs/promises";
 var BENIGN_WARNING_PATTERNS = [
   /\d+ buffers queued in out_/i
   // "N buffers queued, something may be wrong" — queue depth chatter on large filter graphs
@@ -84528,6 +84684,8 @@ function parseFfmpegWarnings(stderr) {
 async function renderFinal(timeline, outputPath) {
   if (timeline.clips.length === 0) throw new Error("Timeline has no clips");
   if (!timeline.audio) throw new Error("Timeline has no audio track");
+  const errors = validateState(timeline).filter((issue2) => issue2.severity === "error");
+  if (errors.length) throw new Error(errors.map((issue2) => issue2.message).join("\n"));
   const sourcePath = timeline.clips[0].source.path;
   const sameSource = timeline.clips.every((c3) => c3.source.path === sourcePath);
   if (!sameSource) {
@@ -84537,11 +84695,14 @@ async function renderFinal(timeline, outputPath) {
   const concatInputs = [];
   for (const [i3, clip] of timeline.clips.entries()) {
     filters.push(
-      `[0:v]trim=start=${clip.source.startS.toFixed(3)}:end=${clip.source.endS.toFixed(3)},setpts=PTS-STARTPTS,format=yuv420p[v${i3}]`
+      `[0:v:0]setpts=PTS-STARTPTS,trim=start=${clip.source.startS.toFixed(3)}:end=${clip.source.endS.toFixed(3)},setpts=PTS-STARTPTS,format=yuv420p[v${i3}]`
     );
     concatInputs.push(`[v${i3}]`);
   }
   filters.push(`${concatInputs.join("")}concat=n=${timeline.clips.length}:v=1:a=0[outv]`);
+  filters.push(
+    `[1:a:0]asetpts=PTS-STARTPTS,atrim=start=${timeline.audio.startS.toFixed(3)}:duration=${timeline.audio.durationS.toFixed(3)},asetpts=PTS-STARTPTS[outa]`
+  );
   const cmd = [
     // Keep ffmpeg's stderr lean: no banner, no per-frame progress, warnings+errors only.
     "-hide_banner",
@@ -84551,10 +84712,6 @@ async function renderFinal(timeline, outputPath) {
     "-y",
     "-i",
     sourcePath,
-    "-ss",
-    timeline.audio.startS.toFixed(3),
-    "-to",
-    (timeline.audio.startS + timeline.audio.durationS).toFixed(3),
     "-i",
     timeline.audio.path,
     "-filter_complex",
@@ -84562,7 +84719,7 @@ async function renderFinal(timeline, outputPath) {
     "-map",
     "[outv]",
     "-map",
-    "1:a",
+    "[outa]",
     "-c:v",
     "libx264",
     "-preset",
@@ -84573,12 +84730,12 @@ async function renderFinal(timeline, outputPath) {
     outputPath
   ];
   const result = await execa("ffmpeg", cmd, { reject: true });
-  const { size } = await stat4(outputPath);
+  const [{ size }, { durationS }] = await Promise.all([stat5(outputPath), getMetadata(outputPath)]);
   return {
     outputPath,
     outputBytes: size,
     clipCount: timeline.clips.length,
-    durationS: timeline.audio.durationS,
+    durationS,
     warnings: parseFfmpegWarnings(result.stderr ?? "")
   };
 }
@@ -84588,7 +84745,6 @@ var json3 = (data) => ({
   content: [{ type: "text", text: JSON.stringify(data) }]
 });
 async function ensureSourceDuration(path10) {
-  if (knownSourceDuration(path10) !== void 0) return;
   const meta3 = await getMetadata(path10);
   registerSourceDuration(path10, meta3.durationS);
 }
@@ -84646,7 +84802,7 @@ server.registerTool(
         "The user's creative direction for this edit, in their own words or your synthesis. Examples: 'fast-paced hand-to-hand combat highlights for an anime action montage', 'slow cinematic showcase of the protagonist's powers'. This becomes Gemini's primary scoring axis throughout the session."
       ),
       videoResolution: external_exports.enum(["low", "medium", "high"]).optional().describe(
-        "Per-frame detail level for Gemini's view of the video. Sampling is fixed at 1 frame/second by the API; this sets tokens per frame: low/medium \u224870 (default), high \u2248280 (~4x video token cost, sharper frames \u2014 use for fine visual detail or on-screen text)."
+        "Per-frame detail level for Gemini's view of the video. Cadence uses 1 frame/second for discovery. Resolution sets tokens per frame: low/medium \u224870 (default), high \u2248280 (~4x video token cost, sharper frames \u2014 use for fine visual detail or on-screen text)."
       )
     },
     annotations: { readOnlyHint: false, openWorldHint: true }
@@ -84782,7 +84938,7 @@ server.registerTool(
 server.registerTool(
   "gemini-purge-orphans",
   {
-    description: "Preview files under this API key that are absent from this server's upload cache. Set dryRun to false to delete them. Deletion requires a readable, valid, nonempty cache. Files uploaded by other clients may be included.",
+    description: "Preview uploads this Cadence cache recorded as superseded under the current API key. A file becomes eligible after every local process that uploaded or reused it has exited. Set dryRun to false to delete eligible files. Other project files and legacy uploads are kept.",
     inputSchema: {
       dryRun: external_exports.boolean().default(true).describe("If true (default), only report what would be deleted; don't actually delete.")
     },
@@ -84809,7 +84965,7 @@ server.registerTool(
 server.registerTool(
   "reason-find-action-moments",
   {
-    description: "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). The API samples video at a fixed 1 frame/second, so moment timestamps are accurate to ~\xB10.5s (set videoResolution on session-begin for sharper frames). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
+    description: "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). Cadence samples the full video at 1 frame/second, so treat these timestamps as approximate (set videoResolution on session-begin for sharper frames). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
     inputSchema: {
       focusPrompt: external_exports.string().optional().describe(
         "Optional additional narrowing for this step. The session's userIntent already steers selection; use this only to refine (e.g. 'exclude moments shorter than 0.5s', 'prefer character-driven frames over environmental shots')."
@@ -85009,7 +85165,7 @@ server.registerTool(
 server.registerTool(
   "render-final",
   {
-    description: "Render the current timeline to an MP4 via ffmpeg. Refuses if the timeline has error-severity issues (overlaps, out-of-bounds). Call timeline-list-issues first if unsure.",
+    description: "Render contiguous clips and the selected audio to an MP4. Reports the measured video duration. Use timeline-list-issues to locate gaps, overlaps, or out-of-bounds clips before rendering.",
     inputSchema: {
       outputPath: external_exports.string().describe("Absolute path where the rendered MP4 should be written")
     },

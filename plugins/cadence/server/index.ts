@@ -23,10 +23,8 @@ const json = (data: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(data) }],
 });
 
-// Probe a clip source's real duration (once per path) so timeline validation
-// can flag clips that reach past end-of-file.
+// Refresh the selected video track's bounds before validating a manual edit.
 async function ensureSourceDuration(path: string): Promise<void> {
-  if (timeline.knownSourceDuration(path) !== undefined) return;
   const meta = await videoSensor.getMetadata(path);
   timeline.registerSourceDuration(path, meta.durationS);
 }
@@ -99,7 +97,7 @@ server.registerTool(
         .enum(["low", "medium", "high"])
         .optional()
         .describe(
-          "Per-frame detail level for Gemini's view of the video. Sampling is fixed at 1 frame/second by the API; this sets tokens per frame: low/medium ≈70 (default), high ≈280 (~4x video token cost, sharper frames — use for fine visual detail or on-screen text).",
+          "Per-frame detail level for Gemini's view of the video. Cadence uses 1 frame/second for discovery. Resolution sets tokens per frame: low/medium ≈70 (default), high ≈280 (~4x video token cost, sharper frames — use for fine visual detail or on-screen text).",
         ),
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
@@ -259,7 +257,7 @@ server.registerTool(
   "gemini-purge-orphans",
   {
     description:
-      "Preview files under this API key that are absent from this server's upload cache. Set dryRun to false to delete them. Deletion requires a readable, valid, nonempty cache. Files uploaded by other clients may be included.",
+      "Preview uploads this Cadence cache recorded as superseded under the current API key. A file becomes eligible after every local process that uploaded or reused it has exited. Set dryRun to false to delete eligible files. Other project files and legacy uploads are kept.",
     inputSchema: {
       dryRun: z
         .boolean()
@@ -293,7 +291,7 @@ server.registerTool(
   "reason-find-action-moments",
   {
     description:
-      "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). The API samples video at a fixed 1 frame/second, so moment timestamps are accurate to ~±0.5s (set videoResolution on session-begin for sharper frames). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
+      "Ask Gemini to watch the session's video and return every moment that fits the user's intent. Requires an active session (see session-begin). Cadence samples the full video at 1 frame/second, so treat these timestamps as approximate (set videoResolution on session-begin for sharper frames). Stores the full moments list in the session's artifacts; returns a compact summary (count + highest intensity).",
     inputSchema: {
       focusPrompt: z
         .string()
@@ -530,7 +528,7 @@ server.registerTool(
   "render-final",
   {
     description:
-      "Render the current timeline to an MP4 via ffmpeg. Refuses if the timeline has error-severity issues (overlaps, out-of-bounds). Call timeline-list-issues first if unsure.",
+      "Render contiguous clips and the selected audio to an MP4. Reports the measured video duration. Use timeline-list-issues to locate gaps, overlaps, or out-of-bounds clips before rendering.",
     inputSchema: {
       outputPath: z.string().describe("Absolute path where the rendered MP4 should be written"),
     },

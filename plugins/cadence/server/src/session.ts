@@ -33,7 +33,7 @@ export type SessionProject = {
   audioPath: string;
   userIntent: string;
   // Per-frame detail level for the video (Gemini 3 per-part media resolution).
-  // Video sampling is fixed at 1 fps by the API; this controls tokens/frame:
+  // Discovery uses the default 1 fps. Resolution controls tokens per frame.
   // low/medium ≈ 70, high ≈ 280. Unset = API default (70).
   videoResolution?: "low" | "medium" | "high";
 };
@@ -109,10 +109,10 @@ async function openSession(project: SessionProject): Promise<EditSession> {
       {
         type: "video" as const,
         uri: video.uri,
-        mime_type: video.mimeType,
+        mime_type: videoMime,
         ...(project.videoResolution ? { resolution: project.videoResolution } : {}),
       },
-      { type: "audio" as const, uri: audio.uri, mime_type: audio.mimeType },
+      { type: "audio" as const, uri: audio.uri, mime_type: audioMime },
       { type: "text" as const, text: "These are the project's video and audio sources. Reply: ready." },
     ],
     system_instruction: buildSystemInstruction(project),

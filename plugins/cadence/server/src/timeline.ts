@@ -310,7 +310,14 @@ function revalidate(): void {
   state.issues = validateState(state);
 }
 
-export function validateState(candidate: TimelineState): Issue[] {
+function outsideTolerance(timeS: number, expectedS: number): boolean {
+  return timeS < expectedS - TOLERANCE_S || timeS > expectedS + TOLERANCE_S;
+}
+
+export function validateState(
+  candidate: TimelineState,
+  durations: ReadonlyMap<string, number> = sourceDurations,
+): Issue[] {
   const issues: Issue[] = [];
   const clips = candidate.clips; // already sorted by positionS
 
@@ -331,8 +338,15 @@ export function validateState(candidate: TimelineState): Issue[] {
         message: `${c.id}: source.endS (${c.source.endS.toFixed(3)}) must exceed source.startS (${c.source.startS.toFixed(3)})`,
       });
     }
-    const mediaDuration = sourceDurations.get(c.source.path);
-    if (mediaDuration !== undefined && c.source.endS > mediaDuration + TOLERANCE_S) {
+    const mediaDuration = durations.get(c.source.path);
+    if (mediaDuration !== undefined && c.source.startS >= mediaDuration) {
+      issues.push({
+        type: "source-bounds",
+        severity: "error",
+        affectedClipIds: [c.id],
+        message: `${c.id}: source.startS (${c.source.startS.toFixed(3)}s) is at or beyond media duration (${mediaDuration.toFixed(3)}s)`,
+      });
+    } else if (mediaDuration !== undefined && c.source.endS > mediaDuration + TOLERANCE_S) {
       issues.push({
         type: "source-bounds",
         severity: "error",
@@ -376,55 +390,71 @@ export function validateState(candidate: TimelineState): Issue[] {
     }
   }
 
-  // Adjacent tile checks
+  if (!clips.length) return issues;
+  const first = clips[0];
+  if (first.positionS > TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "error",
+      affectedClipIds: [first.id],
+      message: `${first.id}: first clip starts at ${first.positionS.toFixed(3)}s, leaving a gap at the timeline origin`,
+      deltaS: first.positionS,
+    });
+  }
+
+  // FFmpeg concatenates source ranges back-to-back, ignoring positionS.
+  // Check each boundary locally and against the running rendered position.
+  let concatEndS = first.durationS;
   for (let i = 0; i < clips.length - 1; i++) {
     const a = clips[i];
     const b = clips[i + 1];
     const aEnd = a.positionS + a.durationS;
-    const gap = b.positionS - aEnd;
-    if (gap < -TOLERANCE_S) {
+    const adjacentGap = b.positionS - aEnd;
+    const drift = b.positionS - concatEndS;
+    if (outsideTolerance(b.positionS, aEnd)) {
+      const type = adjacentGap > 0 ? "gap" : "overlap";
       issues.push({
-        type: "overlap",
+        type,
         severity: "error",
         affectedClipIds: [a.id, b.id],
-        message: `${a.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s — overlap ${(-gap).toFixed(3)}s`,
-        deltaS: -gap,
+        message: `${a.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s — ${type} ${Math.abs(adjacentGap).toFixed(3)}s`,
+        deltaS: Math.abs(adjacentGap),
       });
-    } else if (gap > TOLERANCE_S) {
+    } else if (outsideTolerance(b.positionS, concatEndS)) {
+      const type = drift > 0 ? "gap" : "overlap";
       issues.push({
-        type: "gap",
-        severity: "warning",
-        affectedClipIds: [a.id, b.id],
-        message: `${a.id} ends at ${aEnd.toFixed(3)}s, ${b.id} starts at ${b.positionS.toFixed(3)}s — gap ${gap.toFixed(3)}s`,
-        deltaS: gap,
+        type,
+        severity: "error",
+        affectedClipIds: [b.id],
+        message: `${b.id}: accumulated ${type} places the clip at ${b.positionS.toFixed(3)}s, but concatenation places it at ${concatEndS.toFixed(3)}s`,
+        deltaS: Math.abs(drift),
       });
     }
+    concatEndS += b.durationS;
   }
 
-  // Segment-bounds checks
-  if (candidate.segmentBounds && clips.length > 0) {
-    const expectedDuration = candidate.segmentBounds.endS - candidate.segmentBounds.startS;
-    const first = clips[0];
-    const last = clips[clips.length - 1];
-    const lastEnd = last.positionS + last.durationS;
-    if (first.positionS > TOLERANCE_S) {
-      issues.push({
-        type: "out-of-segment",
-        severity: "error",
-        affectedClipIds: [first.id],
-        message: `${first.id}: first clip starts at ${first.positionS.toFixed(3)}s, not 0 (segment origin)`,
-        deltaS: first.positionS,
-      });
-    }
-    if (Math.abs(lastEnd - expectedDuration) > TOLERANCE_S) {
-      issues.push({
-        type: "out-of-segment",
-        severity: "warning",
-        affectedClipIds: [last.id],
-        message: `timeline duration ${lastEnd.toFixed(3)}s doesn't match segment duration ${expectedDuration.toFixed(3)}s`,
-        deltaS: lastEnd - expectedDuration,
-      });
-    }
+  const last = clips[clips.length - 1];
+  const lastEnd = last.positionS + last.durationS;
+  const segment = candidate.segmentBounds;
+  const segmentDurationS = segment ? segment.endS - segment.startS : 0;
+  const requiredDurationS = Math.max(segmentDurationS, candidate.audio?.durationS ?? 0);
+  const coveredS = Math.min(lastEnd, concatEndS);
+  if (requiredDurationS > coveredS + TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "error",
+      affectedClipIds: [last.id],
+      message: `clips cover only ${coveredS.toFixed(3)}s of the selected ${requiredDurationS.toFixed(3)}s (last clip ends at ${lastEnd.toFixed(3)}s, concatenated duration ${concatEndS.toFixed(3)}s)`,
+      deltaS: coveredS - requiredDurationS,
+    });
+  } else if (segment && lastEnd > segmentDurationS + TOLERANCE_S) {
+    issues.push({
+      type: "out-of-segment",
+      severity: "warning",
+      affectedClipIds: [last.id],
+      message: `timeline duration ${lastEnd.toFixed(3)}s exceeds segment duration ${segmentDurationS.toFixed(3)}s`,
+      deltaS: lastEnd - segmentDurationS,
+    });
   }
 
   return issues;

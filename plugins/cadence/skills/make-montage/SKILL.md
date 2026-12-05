@@ -51,7 +51,7 @@ Pure DSP, not in the Gemini conversation. The full beat grid stays server-side �
 reason-find-action-moments(focusPrompt?: "<optional refinement>")
 ```
 
-Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand. The API samples video at a fixed 1 frame/second here, so moment timestamps carry ~±0.5s uncertainty — `reason-plan-edit` compensates by re-examining each anchor at 24 fps before saving the proposal.
+Stores moments on the session. Returns `{ momentCount, highestIntensity, usage }`. Gemini scores moments by fit-to-intent, not generic visual impact — a wide-shot explosion is low-intensity if the user wants hand-to-hand. Cadence uses the default 1 frame/second for discovery, so moment timestamps carry ~±0.5s uncertainty — `reason-plan-edit` compensates by re-examining each anchor at 24 fps before saving the proposal.
 
 ### 4. Pick the energy segment
 
@@ -102,8 +102,8 @@ resolve source ranges, placement, and pacing. Finish inspection before import.
 timeline-load-plan(logPath: "<planPath>")
 ```
 
-Use one video source per plan and choose a segment within the audio track.
-The loader checks both media bounds and clip geometry before replacing the timeline. On rejection, edit the file
+Use one video source per plan and choose a segment within the audio track. Place the first cut at zero and join cuts end to end. Keep source times within the video track, even when the file also contains a longer audio track.
+The loader checks media bounds and cut positions before replacing the timeline. On rejection, edit the file
 using the reported field or clip issue and retry; the prior timeline remains
 intact. A successful load returns clip IDs and error/warning counts. Inspect
 warnings with `timeline-list-issues`; resolve them according to creative intent.

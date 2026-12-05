@@ -21,7 +21,7 @@ import { evidenceError, journalInference, journalPathFor, parseEvidenceJson, sav
 import { client, type GeminiFile } from "../files.js";
 import { GEMINI_MODEL, USE_MINIMAL_THINKING } from "../model.js";
 import { getActiveSession, sendTurn, type ActionMoment, type EditSession, type SegmentPick, type TurnUsage } from "../session.js";
-import { applyPlan, validateState, knownSourceDuration, registerSourceDuration, setAudio, TOLERANCE_S, type PlanClipInput } from "../timeline.js";
+import { applyPlan, validateState, registerSourceDuration, setAudio, TOLERANCE_S, type PlanClipInput } from "../timeline.js";
 import { getBeatAnalysis, getDuration, nearestBeat, type BeatAnalysis } from "./audio.js";
 import { getMetadata } from "./video.js";
 
@@ -156,11 +156,11 @@ const editPlanSchema = {
 
 // --- Anchor refinement (two-pass perception) ---
 //
-// Discovery sees the whole video at the Interactions API's fixed 1 fps, so
+// Discovery sees the whole video at the Interactions API's default 1 fps, so
 // planned anchors carry ~±0.5s uncertainty — up to half a beat at typical BPM.
 // Before a plan is applied, each clip's anchor is re-examined with a targeted
-// generateContent call: the only API path that supports videoMetadata (fps up
-// to 24, startOffset/endOffset clipping). A short window around the planned
+// generateContent call using videoMetadata to set fps and clip the input.
+// A short window around the planned
 // anchor at 24 fps gives ~42ms timestamp resolution, and only footage that
 // made the plan pays for high-fps tokens.
 
@@ -424,13 +424,8 @@ Constraints:
   });
   const parsed = parseEvidenceJson(text, session.journalPath);
 
-  // Register the real media duration first: refinement clamps its excerpt
-  // windows to it, and validation catches clips planned past end-of-file.
-  if (knownSourceDuration(session.project.videoPath) === undefined) {
-    const meta = await getMetadata(session.project.videoPath);
-    registerSourceDuration(session.project.videoPath, meta.durationS);
-  }
-  const mediaDurationS = knownSourceDuration(session.project.videoPath)!;
+  // Clamp refinement windows to the current source track.
+  const { durationS: mediaDurationS } = await getMetadata(session.project.videoPath);
 
   // Second perception pass: re-examine each planned anchor at high fps to pin
   // the true impact frame. Shifting an anchor moves the clip's source window
@@ -546,10 +541,7 @@ export async function loadPlanFromLog(logPath: string) {
   if (applied.clips.some((clip) => clip.sourcePath !== sourcePath)) {
     throw new Error(`Invalid plan ${logPath}: all clips must share one video source for rendering.`);
   }
-  if (knownSourceDuration(sourcePath) === undefined) {
-    const meta = await getMetadata(sourcePath);
-    registerSourceDuration(sourcePath, meta.durationS);
-  }
+  const { durationS } = await getMetadata(sourcePath);
 
   const issues = validateState({
     clips: applied.clips.map((c, i) => ({
@@ -558,7 +550,7 @@ export async function loadPlanFromLog(logPath: string) {
       meta: { description: c.description, origin: logPath },
     })).sort((a, b) => a.positionS - b.positionS),
     audio: null, issues: [], planThoughts: null, segmentBounds: applied.segmentBounds, version: 0,
-  });
+  }, new Map([[sourcePath, durationS]]));
   const errors = issues.filter((i) => i.severity === "error");
   if (errors.length) {
     throw new Error(`Invalid plan ${logPath}: ${errors.map((i) => i.message).join("; ")}. Edit this file and retry timeline-load-plan; timeline unchanged.`);
@@ -568,6 +560,7 @@ export async function loadPlanFromLog(logPath: string) {
   if (startS >= audioDurationS || endS > audioDurationS + TOLERANCE_S) {
     throw new Error(`Invalid plan ${logPath}: segment [${startS}, ${endS}]s exceeds audio duration ${audioDurationS}s for ${applied.audioPath}.`);
   }
+  registerSourceDuration(sourcePath, durationS);
   const result = applyPlan(applied.clips, {
     origin: `timeline-load-plan:${logPath}`,
     segmentBounds: applied.segmentBounds,

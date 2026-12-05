@@ -32,7 +32,7 @@ Three layers:
 - **Reasoning sensors** — Gemini-backed. `reason-find-action-moments` (video → ranked moments), `reason-pick-energy-segment` (audio + beat grid → best segment), `reason-plan-edit` (beats + moments → clip list, with optional `stylePrompt` for creative direction).
 - **Timeline + render** — `timeline-reset`, `timeline-add-clip`, `timeline-set-audio`, `render-final`.
 
-Plus utilities: `gemini-list-files`, `gemini-delete-file`, `gemini-purge-orphans`.
+Use `gemini-list-files` to see remote uploads. `gemini-purge-orphans` previews superseded files this cache recorded for the current API key. It can delete them after the Cadence processes that used them exit. Use `gemini-delete-file` to delete a specific file by ID.
 
 ## Local development
 

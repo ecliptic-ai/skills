@@ -5,6 +5,7 @@
 import { execa } from "execa";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { probeStream } from "./stream.js";
 import { ensureBeatEnvironment } from "../bootstrap.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -53,43 +54,5 @@ export function nearestBeat(beats: number[], t: number): number {
 }
 
 export async function getDuration(audioPath: string): Promise<number> {
-  const probe = await execa("ffprobe", [
-    "-v", "error",
-    "-select_streams", "a:0",
-    "-show_entries", "stream=duration:stream_tags=DURATION:format=duration,nb_streams",
-    "-of", "json",
-    audioPath,
-  ], { reject: false });
-  if (probe.failed) throw new Error(`Cannot probe audio file ${audioPath}: ${probe.stderr || probe.shortMessage}`);
-  const { streams, format } = JSON.parse(probe.stdout);
-  if (!streams?.length) throw new Error(`No audio stream in ${audioPath}`);
-  // A multi-stream container can continue long after its audio ends.
-  const durationS = Number(streams[0].duration ?? (format?.nb_streams === 1 ? format.duration : undefined));
-  if (Number.isFinite(durationS) && durationS > 0) return durationS;
-  // Matroska and WebM can store a per-track HH:MM:SS duration tag.
-  const tagged = /^(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)$/.exec(streams[0].tags?.DURATION ?? "");
-  if (tagged) {
-    const seconds = Number(tagged[1]) * 3600 + Number(tagged[2]) * 60 + Number(tagged[3]);
-    if (seconds > 0 && Number.isFinite(seconds)) return seconds;
-  }
-
-  // Streaming muxers can omit both fields. Walk just the first audio track's
-  // packet timestamps without decoding or buffering the entire packet list.
-  const packets = execa("ffprobe", [
-    "-v", "error", "-select_streams", "a:0",
-    "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", audioPath,
-  ], { buffer: false });
-  let firstS = Infinity;
-  let endS = -Infinity;
-  for await (const line of packets) {
-    const [pts, duration] = line.split(",");
-    const ptsS = Number.parseFloat(pts);
-    const packetDurationS = Number.parseFloat(duration);
-    if (!Number.isFinite(ptsS)) continue;
-    firstS = Math.min(firstS, ptsS);
-    endS = Math.max(endS, ptsS + (Number.isFinite(packetDurationS) ? packetDurationS : 0));
-  }
-  await packets;
-  if (endS > firstS) return endS - firstS;
-  throw new Error(`Cannot determine audio stream duration for ${audioPath}`);
+  return (await probeStream(audioPath, "audio")).durationS;
 }

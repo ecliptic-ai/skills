@@ -7,7 +7,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Must hoist above imports. Defines fake Gemini client whose behavior we
 // control per-test via the exported mock fns.
-vi.mock("../src/files.js", () => {
+vi.mock("../src/files.js", async (importOriginal) => {
+  const { detectMimeType } = await importOriginal<typeof import("../src/files.js")>();
   const mockInteractionsCreate = vi.fn();
   const mockInteractionsDelete = vi.fn().mockResolvedValue(undefined);
   const mockClient = {
@@ -16,7 +17,7 @@ vi.mock("../src/files.js", () => {
   };
   return {
     client: () => mockClient,
-    detectMimeType: () => "video/mp4",
+    detectMimeType,
     uploadAndWait: vi.fn().mockResolvedValue({
       name: "files/test",
       uri: "gs://test",
@@ -26,7 +27,7 @@ vi.mock("../src/files.js", () => {
 });
 
 import { beginSession, sendTurn, endSession, getActiveSession, hasActiveSession } from "../src/session.js";
-import { client } from "../src/files.js";
+import { client, uploadAndWait } from "../src/files.js";
 
 // Grab the same mock fns the session module sees.
 const mockCreate = (client() as any).interactions.create;
@@ -96,6 +97,31 @@ describe("session warm-up", () => {
     const warm = mockCreate.mock.calls[0][0];
     expect(warm.input[0].resolution).toBe("high");
     expect(warm.input[1].resolution).toBeUndefined();
+  });
+
+  it.each([
+    ["clip.MOV", "video/quicktime", "video/mov"],
+    ["clip.avi", "video/x-msvideo", "video/avi"],
+  ])("sends Interactions MIME types even when %s and M4A reuse older uploads", async (videoPath, storedType, inputType) => {
+    await endSession();
+    vi.mocked(uploadAndWait)
+      .mockResolvedValueOnce({ name: "files/video", uri: "gs://video", mimeType: storedType })
+      .mockResolvedValueOnce({ name: "files/audio", uri: "gs://audio", mimeType: "audio/mp4" });
+    mockCreate.mockResolvedValue(fakeInteraction());
+
+    await beginSession({ videoPath, audioPath: "song.m4a", userIntent: "cut on the beat" });
+    expect(mockCreate.mock.calls[0][0].input.slice(0, 2)).toEqual([
+      { type: "video", uri: "gs://video", mime_type: inputType },
+      { type: "audio", uri: "gs://audio", mime_type: "audio/m4a" },
+    ]);
+  });
+
+  it("rejects Matroska before uploading either file", async () => {
+    await endSession();
+    vi.mocked(uploadAndWait).mockClear();
+    await expect(beginSession({ videoPath: "clip.mkv", audioPath: "song.mp3", userIntent: "edit" }))
+      .rejects.toThrow(/mkv/i);
+    expect(uploadAndWait).not.toHaveBeenCalled();
   });
 
   it("session-begin throws when the warm-up returns no interaction id", async () => {

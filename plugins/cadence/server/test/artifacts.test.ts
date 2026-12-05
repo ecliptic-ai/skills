@@ -6,10 +6,13 @@ vi.mock("../src/files.js", () => ({
   uploadAndWait: async () => ({ name: "files/test", uri: "gs://test", mimeType: "video/mp4" }),
 }));
 vi.mock("../src/sensors/audio.js", () => ({ getDuration: async () => 20, getBeatAnalysis: () => ({ beats: [0, 1, 2], bpm: 60, durationS: 2 }), nearestBeat: (_: unknown, n: number) => n }));
+vi.mock("../src/sensors/video.js", () => ({
+  getMetadata: async () => ({ durationS: 20, fps: 30, width: 16, height: 16, codec: "h264" }),
+}));
 const { create, generate } = vi.hoisted(() => ({ create: vi.fn(), generate: vi.fn() }));
 import { beginSession, endSession, getActiveSession, hasActiveSession, sendTurn } from "../src/session.js";
 import { findActionMoments, pickEnergySegment, planEdit, loadPlanFromLog, refineAnchor } from "../src/sensors/reason.js";
-import { get, reset, registerSourceDuration } from "../src/timeline.js";
+import { get, registerSourceDuration, reset } from "../src/timeline.js";
 let session: Awaited<ReturnType<typeof beginSession>>;
 async function records() {
   return (await readFile(session.journalPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
@@ -19,7 +22,6 @@ beforeEach(async () => {
   create.mockReset().mockResolvedValue({ status: "completed", id: "warm", output_text: "ready", steps: [] });
   generate.mockReset();
   session = await beginSession({ videoPath: "/tmp/artifact-video", audioPath: "/tmp/artifact-audio", userIntent: "impact" });
-  registerSourceDuration(session.project.videoPath, 20);
 });
 afterEach(endSession);
 it("keeps complete warmup and malformed turn evidence before parsing, with an inspectable path", async () => {
@@ -32,6 +34,8 @@ it("keeps complete warmup and malformed turn evidence before parsing, with an in
   expect(rows[3].response.steps[0].signature).toBe("evidence");
 });
 it("saves an editable proposal without changing timeline, journals concurrent refinement retries, then loads it", async () => {
+  // An earlier edit at this path had only one second of video.
+  registerSourceDuration(session.project.videoPath, 1);
   session.artifacts.moments = [{ startS: 5, endS: 9, description: "impact", intensity: 8 }];
   session.artifacts.segment = { segmentStartS: 0, segmentEndS: 2, reasoning: "drop" };
   create.mockResolvedValue({ status: "completed", id: "plan", output_text: JSON.stringify({ clips: [

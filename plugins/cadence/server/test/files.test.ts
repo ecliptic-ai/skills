@@ -66,23 +66,23 @@ describe("Gemini upload inventory", () => {
   it("checks the current inventory again after a successful preview", async () => {
     await writeFile(cache, JSON.stringify({ "/clip.mp4": entry("/clip.mp4", "kept") }));
     const preview = await diskFiles.purgeOrphans(true);
-    expect(preview.orphans.map((f) => f.name)).toEqual(["files/orphan"]);
+    expect(preview.orphans).toEqual([]);
     expect(preview.deleted).toEqual([]);
     await rm(cache);
     await expect(diskFiles.purgeOrphans(false)).rejects.toThrow(/cache/i);
     expect(remaining.size).toBe(2);
   });
 
-  it("creates a first-run upload cache and deletes only an unreferenced file", async () => {
+  it("creates a first-run upload cache and preserves unidentified project files", async () => {
     const media = join(directory, "clip.mp4");
     await writeFile(media, "v");
     api.upload.mockResolvedValue(remote("kept"));
     await diskFiles.uploadAndWait(media, "video/mp4");
     expect(JSON.parse(await readFile(cache, "utf8"))[media].name).toBe("files/kept");
     const result = await diskFiles.purgeOrphans(false);
-    expect(result.kept).toEqual(["files/kept"]);
-    expect(result.deleted).toEqual(["files/orphan"]);
-    expect([...remaining.keys()]).toEqual(["files/kept"]);
+    expect(result.kept).toEqual(["files/kept", "files/orphan"]);
+    expect(result.deleted).toEqual([]);
+    expect([...remaining.keys()]).toEqual(["files/kept", "files/orphan"]);
   });
 
   it("preserves an entry another server saved since this process last loaded the cache", async () => {
@@ -123,6 +123,6 @@ describe("Gemini upload inventory", () => {
       release();
       await upload;
     }
-    expect((await diskFiles.purgeOrphans(false)).deleted).toEqual(["files/orphan"]);
+    expect((await diskFiles.purgeOrphans(false)).deleted).toEqual([]);
   });
 });

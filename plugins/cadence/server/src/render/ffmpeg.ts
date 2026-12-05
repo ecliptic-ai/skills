@@ -4,7 +4,8 @@
 import { execa } from "execa";
 import { stat } from "node:fs/promises";
 
-import type { TimelineState } from "../timeline.js";
+import { validateState, type TimelineState } from "../timeline.js";
+import { getMetadata } from "../sensors/video.js";
 
 export type RenderResult = {
   outputPath: string;
@@ -39,6 +40,8 @@ function parseFfmpegWarnings(stderr: string): string[] {
 export async function renderFinal(timeline: TimelineState, outputPath: string): Promise<RenderResult> {
   if (timeline.clips.length === 0) throw new Error("Timeline has no clips");
   if (!timeline.audio) throw new Error("Timeline has no audio track");
+  const errors = validateState(timeline).filter((issue) => issue.severity === "error");
+  if (errors.length) throw new Error(errors.map((issue) => issue.message).join("\n"));
 
   const sourcePath = timeline.clips[0].source.path;
   const sameSource = timeline.clips.every((c) => c.source.path === sourcePath);
@@ -48,14 +51,20 @@ export async function renderFinal(timeline: TimelineState, outputPath: string): 
 
   const filters: string[] = [];
   const concatInputs: string[] = [];
+  // A track can begin later than its container. Measure trim offsets from
+  // its first frame, then reset the trimmed timestamps for the output.
   for (const [i, clip] of timeline.clips.entries()) {
     filters.push(
-      `[0:v]trim=start=${clip.source.startS.toFixed(3)}:end=${clip.source.endS.toFixed(3)},` +
+      `[0:v:0]setpts=PTS-STARTPTS,trim=start=${clip.source.startS.toFixed(3)}:end=${clip.source.endS.toFixed(3)},` +
         `setpts=PTS-STARTPTS,format=yuv420p[v${i}]`,
     );
     concatInputs.push(`[v${i}]`);
   }
   filters.push(`${concatInputs.join("")}concat=n=${timeline.clips.length}:v=1:a=0[outv]`);
+  filters.push(
+    `[1:a:0]asetpts=PTS-STARTPTS,atrim=start=${timeline.audio.startS.toFixed(3)}:duration=${timeline.audio.durationS.toFixed(3)},` +
+      "asetpts=PTS-STARTPTS[outa]",
+  );
 
   const cmd = [
     // Keep ffmpeg's stderr lean: no banner, no per-frame progress, warnings+errors only.
@@ -64,12 +73,10 @@ export async function renderFinal(timeline: TimelineState, outputPath: string): 
     "-loglevel", "warning",
     "-y",
     "-i", sourcePath,
-    "-ss", timeline.audio.startS.toFixed(3),
-    "-to", (timeline.audio.startS + timeline.audio.durationS).toFixed(3),
     "-i", timeline.audio.path,
     "-filter_complex", filters.join(";"),
     "-map", "[outv]",
-    "-map", "1:a",
+    "-map", "[outa]",
     "-c:v", "libx264",
     "-preset", "fast",
     "-c:a", "aac",
@@ -78,13 +85,13 @@ export async function renderFinal(timeline: TimelineState, outputPath: string): 
   ];
 
   const result = await execa("ffmpeg", cmd, { reject: true });
-  const { size } = await stat(outputPath);
+  const [{ size }, { durationS }] = await Promise.all([stat(outputPath), getMetadata(outputPath)]);
 
   return {
     outputPath,
     outputBytes: size,
     clipCount: timeline.clips.length,
-    durationS: timeline.audio.durationS,
+    durationS,
     warnings: parseFfmpegWarnings(result.stderr ?? ""),
   };
 }
