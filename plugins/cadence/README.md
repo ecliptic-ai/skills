@@ -1,6 +1,6 @@
 # cadence
 
-AI-augmented video splicing framework. Sensors + shared timeline + renderer, packaged as a Claude Code plugin.
+AI-augmented video splicing framework. A shared timeline and FFmpeg renderer for Codex and Claude Code.
 
 ## What it does
 
@@ -10,13 +10,16 @@ Given a video and an audio track, cadence produces a beat-synced montage. The fr
 
 ```
 cadence/
-├── .claude-plugin/plugin.json   # plugin manifest + userConfig
-├── .mcp.json                    # MCP server config (injects env vars)
+├── plugin.json, mcp.json        # portable plugin and stdio command
+├── .codex-plugin/plugin.json    # Codex metadata and Gemini env forwarding
+├── .claude-plugin/plugin.json   # Claude Code manifest and plugin options
+├── .mcp.json                    # Claude Code MCP configuration
 ├── skills/make-montage/         # /cadence:make-montage workflow
 └── server/                      # the bundled MCP server
     ├── src/                     # TypeScript source
-    │   └── bootstrap.ts         # prereq + venv setup on startup
-    ├── index.ts                 # entry
+    │   └── bootstrap.ts         # runtime and beat detector setup
+    ├── codex.mjs                # launches the bundle with Codex data paths
+    ├── index.ts                 # MCP entry point
     ├── package.json
     └── python/                  # Python sidecars (librosa)
         ├── beats.py
@@ -29,55 +32,79 @@ Three layers:
 - **Reasoning sensors** — Gemini-backed. `reason-find-action-moments` (video → ranked moments), `reason-pick-energy-segment` (audio + beat grid → best segment), `reason-plan-edit` (beats + moments → clip list, with optional `stylePrompt` for creative direction).
 - **Timeline + render** — `timeline-reset`, `timeline-add-clip`, `timeline-set-audio`, `render-final`.
 
-Plus utilities: `gemini-list-files`, `gemini-delete-file`, `gemini-purge-orphans`.
+Use `gemini-list-files` to see remote uploads. `gemini-purge-orphans` previews superseded files this cache recorded for the current API key. It can delete them after the Cadence processes that used them exit. Use `gemini-delete-file` to delete a specific file by ID.
 
 ## Local development
 
 ```bash
 # One-time
 cd server
-npm install
+bun install
 python3 -m venv python/venv && python/venv/bin/pip install -r python/requirements.txt
 
 # Per session (from server/)
-GEMINI_API_KEY=... npm run dev
+GEMINI_API_KEY=... bun run dev
 ```
 
-Server runs at `http://localhost:3000/mcp`. Add to Claude Code:
+The server speaks MCP over stdio. Use the plugin install below to run the bundled server in your editor.
 
-```bash
-claude mcp add --transport http cadence http://localhost:3000/mcp
+## Install in Codex
+
+From the repository root, register this checkout and install Cadence.
+
+```sh
+codex plugin marketplace add "$PWD"
+codex plugin add cadence@skills
 ```
 
-## Plugin install
+Start Codex with `GEMINI_API_KEY` exported. The plugin forwards it to the server along with the optional `GEMINI_MODEL` override. In a fresh thread, select `$cadence:make-montage` and provide the video, audio, and desired output path.
 
-```bash
-# Add the marketplace once
+Metadata, timeline editing, and rendering work without a Gemini key. The first `audio-detect-beats` call installs librosa in the plugin's persistent data directory. The session journal and editable plans are under that directory's `cache/` folder. Use the absolute paths in tool results to open them.
+
+## Install in Claude Code
+
+```sh
 claude plugin marketplace add ecliptic-ai/skills
-
-# Install
 claude plugin install cadence@skills
-# → prompted for Gemini API key (stored in keychain; if deferred, set via
-#   /plugin → Installed → cadence → Configure options)
-# → MCP server bootstraps on first spawn: verifies python3/ffmpeg/ffprobe,
-#   creates a Python venv + installs librosa to ${CLAUDE_PLUGIN_DATA}/venv
-# → tools available
 ```
 
-Then: `/cadence:make-montage <video> <audio>` runs the full pipeline as a skill, or have Claude call individual tools.
+Set `gemini_api_key` in Cadence's plugin options. Claude prepares the beat detector on startup. Run `/cadence:make-montage <video> <audio>` to start an edit.
 
 ## Prerequisites
 
-The plugin needs these on the host system (cannot be bundled):
-
-- Python 3.11+ (the venv and librosa install into `${CLAUDE_PLUGIN_DATA}`, but need a base interpreter)
-- ffmpeg + ffprobe
-
-The server's bootstrap step detects missing prereqs on startup and exits with a clear message. The bootstrap also re-runs `pip install` whenever `requirements.txt` changes, so plugin updates that bump Python deps apply automatically.
+- Node.js 22 or later to run the bundled server
+- FFmpeg and ffprobe for inspecting and rendering media
+- Python 3.11 or later with venv and pip for beat detection, plus network access for the first dependency install
 
 ## Framework principles
 
 1. **Measurement vs judgment** — classical tools for signal processing, LLMs only for creative decisions. Never ask an LLM to count beats.
 2. **Format boundaries** — librosa speaks seconds, Gemini speaks MM:SS.mmm, ffmpeg speaks seconds. Conversions live at the `reason.ts` boundary; everyone else sees seconds.
-3. **Lean tool responses** — MCP responses stay small; verbose Gemini reasoning traces go to `.mcp-cache/logs/` on disk.
+3. **Lean tool responses** — MCP tools return counts and paths. The session JSONL contains the full Gemini responses.
 4. **No fallbacks** — errors surface at trust boundaries (file I/O, subprocess, API calls); internal algorithms run unguarded.
+
+## Review a proposed edit
+
+`reason-plan-edit` saves an editable JSON proposal and returns `planPath`,
+`journalPath`, clip count, and anchor refinement statistics.
+Read the proposal and Gemini evidence, adjust the JSON, then call
+`timeline-load-plan(logPath: planPath)` before `render-final`. Planning leaves
+an existing timeline intact. Invalid imports report field or geometry errors
+and preserve that timeline so you can repair the file and retry.
+
+Cadence 0.4 removes the `summaryLogPath` result and the timeline’s `planThoughts` field. Read `journalPath` for the request, response, and usage for each Gemini call.
+
+The proposal uses `{audioPath, segmentBounds: {startS, endS}, clips}` with
+seconds throughout. Each clip has `sourcePath`, `sourceStartS`, `sourceEndS`,
+`positionS`, `description`, and optional `reasoning`, `intensity`, and `anchor`
+(`sourceTimestampS`, `beatS`, `buildupS`, `resolutionS`). Legacy logs containing
+`result.applied` remain loadable.
+
+The append-only session JSONL records complete Gemini requests, responses,
+and API errors before parsing. Use `callId` and `attempt` to follow an
+Interactions request across retries. Only completed interactions advance the conversation.
+`session-begin`, `session-status`, and `session-send-message` expose its path;
+response errors include it too. Preserve this raw evidence and edit the
+separate proposal. Malformed output survives in the journal even when no
+proposal can be created. Logging failure stops the call instead of losing
+its evidence silently.

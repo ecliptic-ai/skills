@@ -5,7 +5,7 @@ set -euo pipefail
 # Reads from stdin or file argument.
 # Requires: jq
 #
-# Timestamp format: audio_start and video_start are MM:SS strings.
+# Timestamp format: audio_start and video_start are MM:SS strings with optional milliseconds.
 # Duration format: audio_duration and clip durations are numbers (seconds).
 #
 # Usage:

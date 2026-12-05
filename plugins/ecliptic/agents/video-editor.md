@@ -51,15 +51,15 @@ Render to `ecliptic-<hash>.mp4` in the source video's directory, where `<hash>` 
 **Iteration loop**
 
 - Gemini files are kept by default (48h TTL). After the first run, capture the `ECLIPTIC_FILES` JSON line from stderr — it contains `video_name` / `audio_name` / URIs. On subsequent runs, pass `--video-uri` / `--video-mime` / `--audio-uri` / `--audio-mime` instead of `--video` / `--audio` to skip re-upload.
-- Translate feedback into prompt deltas: pacing → "faster cuts" / "longer holds"; clip selection → "use the opening shot" / "skip dark scenes"; audio section → "start from the drop" / "use the chorus".
-- Some feedback maps to tuning env vars instead of prompt wording: wrong clip choices on busy or detailed footage → `GEMINI_MEDIA_RESOLUTION=high`; "just a quick draft" → `GEMINI_THINKING_LEVEL=minimal`; complex pacing requests → `GEMINI_THINKING_LEVEL=high`.
+- Edit the saved `plan.json` directly for changes to cut order, durations, or known source positions. Keep `response.json` as Gemini returned it.
+- Ask Gemini for another look when the edit needs new visual or musical evidence. For fast motion, increase `GEMINI_VIDEO_FPS`. For detail within a frame, use `GEMINI_MEDIA_RESOLUTION`. The skill lists thinking settings for each model.
 - When the user indicates they're done iterating, delete the files with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/cleanup-gemini-files.sh <video_name> <audio_name>`. The script prints the exact command at the end of fresh-upload runs only — reuse runs don't reprint it, so retain the file names from the first run. Lost them? `bash ${CLAUDE_PLUGIN_ROOT}/scripts/list-gemini-files.sh` recovers names, URIs, and expiry for everything uploaded. If you forget, files expire naturally at 48h.
 - If a single render is all the user wants, pass `--cleanup` (or let them set `GEMINI_CLEANUP=1`) so files are deleted immediately after use.
 
 **Recovery**
 
-- Gemini failure: the script makes exactly one attempt and exits nonzero with the error on stderr — retry policy is yours. Transient failures (timeout, 5xx, empty response) → retry once; auth errors → check `GEMINI_API_KEY` and stop; file-not-found on a reuse run → the URIs expired (48h TTL), fall back to a fresh `--video`/`--audio` upload.
-- Plan validation failure: if only the duration sum is off by ≤2s, absorb the delta into the last clip and revalidate. Otherwise re-run Gemini with a stricter prompt.
+- If Gemini exits nonzero, inspect stderr and the saved `ECLIPTIC_RESPONSE` file. Recover a usable partial plan locally. If the response has no usable observations, address the reported cause before retrying. Re-upload expired URIs and check the key on authentication errors.
+- If plan validation fails, correct the editable plan and validate it again.
 - FFmpeg failure: read stderr. "No such file" → fix the path; "Invalid data" → codec mismatch, try re-encoding the input; "Discarding frame" is a warning, confirm the output exists and has non-zero size before treating it as an error.
 
 **Reporting**

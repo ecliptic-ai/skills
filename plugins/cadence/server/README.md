@@ -1,28 +1,22 @@
-# MCP Server built with mcp-use
+# Cadence MCP server
 
-This is an MCP server project bootstrapped with [`create-mcp-use-app`](https://mcp-use.com/docs/typescript/getting-started/quickstart).
+Cadence serves montage tools over stdio. For plugin installation and prerequisites, see the [Cadence guide](../README.md).
 
-## Getting Started
+Run these commands from `plugins/cadence/server/`.
 
-First, run the development server:
-
-```bash
-npm install
-npm run dev
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build
 ```
 
-Open [http://localhost:3000/inspector](http://localhost:3000/inspector) with your browser to test your server.
+Claude Code and Codex launch the committed `dist/index.js` bundle. For a local source map, run `bun run build --sourcemap`. Run `bun run build` before committing the bundle.
 
-You can start building by editing the entry file. Add tools, resources, and prompts — the server auto-reloads as you edit.
+Tests use temporary cache directories. To compare a rendered montage against the final plan you imported, run the alignment test.
 
-## Learn More
-
-To learn more about mcp-use and MCP:
-
-- [mcp-use Documentation](https://mcp-use.com/docs/typescript/getting-started/quickstart) — guides, API reference, and tutorials
-
-## Deploy on Manufact Cloud
-
-```bash
-npm run deploy
+```sh
+CADENCE_TEST_PLAN=/path/to/edited-plan.json CADENCE_TEST_OUTPUT=/path/to/montage.mp4 bun run test test/alignment.test.ts
 ```
+
+The test reads the source video path from the plan. Set `CADENCE_TEST_VIDEO` if you moved the video. For older fixtures, `CADENCE_TEST_PLAN_LOG` accepts a summary pointing to the final plan or a log containing the applied plan.

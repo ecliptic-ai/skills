@@ -1,32 +1,32 @@
 /**
- * Gemini edit session — persistent chat + explicit content cache for one project.
+ * Gemini edit session — server-side stateful conversation for one project.
  *
- * The session holds the user's intent, uploaded files, and growing conversation
- * history across reason-* tool calls. Subsequent turns reference an explicit
- * cache (system instruction + files) so the large stable prefix bills at the
- * Gemini caching discount rather than being re-sent each turn.
+ * Built on the Interactions API: the first turn sends the uploaded video +
+ * audio files; every later turn chains via previous_interaction_id, so Gemini
+ * carries the full conversation (files, thoughts, prior answers) server-side.
+ * Nothing is re-sent, and implicit caching discounts the stable prefix —
+ * explicit cache objects are not supported (or needed) on this API.
+ *
+ * system_instruction is interaction-scoped, so it is re-specified on every
+ * turn (it is not carried by previous_interaction_id).
  *
  * One active session at a time, module-level. Turns are serialized via a
- * promise chain so concurrent sendTurn calls don't race on the same history.
+ * promise chain so concurrent sendTurn calls don't race on the chain head.
  */
-import { existsSync, mkdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
+import { randomUUID } from "node:crypto";
+import type { Interactions } from "@google/genai";
+import { journalInference, journalPathFor } from "./artifacts.js";
 import { client, detectMimeType, uploadAndWait, type GeminiFile } from "./files.js";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = process.env.CACHE_DIR || resolve(__dirname, "../.mcp-cache");
-const SESSION_DIR = resolve(CACHE_DIR, "sessions");
-
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
-const GEMINI_CACHE_TTL = process.env.GEMINI_CACHE_TTL || "3600s"; // 1h default
+import { GEMINI_MODEL, USE_MINIMAL_THINKING } from "./model.js";
 
 export type SessionProject = {
   videoPath: string;
   audioPath: string;
   userIntent: string;
+  // Per-frame detail level for the video (Gemini 3 per-part media resolution).
+  // Discovery uses the default 1 fps. Resolution controls tokens per frame.
+  // low/medium ≈ 70, high ≈ 280. Unset = API default (70).
+  videoResolution?: "low" | "medium" | "high";
 };
 
 export type ActionMoment = {
@@ -52,27 +52,34 @@ export type SessionFiles = {
   audio: GeminiFile;
 };
 
-type ContentPart = { text?: string; fileData?: { fileUri: string; mimeType: string }; thought?: boolean };
-type Content = { role: "user" | "model"; parts: ContentPart[] };
-
 export type EditSession = {
   id: string;
+  journalPath: string;
   project: SessionProject;
   files: SessionFiles;
-  cacheName?: string;
-  history: Content[];
+  lastInteractionId: string | null;
+  turnCount: number;
   artifacts: SessionArtifacts;
   createdAt: number;
 };
 
 let active: EditSession | null = null;
 let turnLock: Promise<unknown> = Promise.resolve();
+let sessionChange: Promise<unknown> = Promise.resolve();
 
 // --- Begin / end ---
 
-export async function beginSession(project: SessionProject): Promise<EditSession> {
-  if (active) await endSession();
+function queueSessionChange<T>(change: () => Promise<T>): Promise<T> {
+  const next = sessionChange.then(change);
+  sessionChange = next.catch(() => {});
+  return next;
+}
 
+export function beginSession(project: SessionProject): Promise<EditSession> {
+  return queueSessionChange(() => openSession(project));
+}
+
+async function openSession(project: SessionProject): Promise<EditSession> {
   const videoMime = detectMimeType(project.videoPath, "video");
   const audioMime = detectMimeType(project.audioPath, "audio");
   const [video, audio] = await Promise.all([
@@ -80,64 +87,69 @@ export async function beginSession(project: SessionProject): Promise<EditSession
     uploadAndWait(project.audioPath, audioMime),
   ]);
 
-  const id = `session-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-  const systemInstruction = buildSystemInstruction(project);
+  const id = `session-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`;
 
-  let cacheName: string | undefined;
-  try {
-    const ai = client();
-    const cache = await ai.caches.create({
-      model: GEMINI_MODEL,
-      config: {
-        systemInstruction,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { fileData: { fileUri: video.uri, mimeType: video.mimeType } },
-              { fileData: { fileUri: audio.uri, mimeType: audio.mimeType } },
-            ],
-          },
-        ],
-        ttl: GEMINI_CACHE_TTL,
-      } as any,
-    });
-    cacheName = cache.name ?? undefined;
-  } catch (e) {
-    // Cache creation can fail if content is below the minimum-token threshold
-    // (1024 for Flash). The session still works without cache — just pricier.
-    console.error(
-      `cadence: Gemini cache creation failed (proceeding without): ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
+  // Warm-up turn: sends the media files once, immediately, so the large stable
+  // prefix enters Gemini's implicit cache BEFORE the first expensive reason-*
+  // call (implicit caching rewards similar prefixes sent close together; there
+  // is no explicit cache on the Interactions API). Every later turn chains on this id.
+  const journalPath = journalPathFor(id);
+  const warm = await completedInteraction(journalPath, "warmup", {
+    model: GEMINI_MODEL,
+    input: [
+      {
+        type: "video" as const,
+        uri: video.uri,
+        mime_type: videoMime,
+        ...(project.videoResolution ? { resolution: project.videoResolution } : {}),
+      },
+      { type: "audio" as const, uri: audio.uri, mime_type: audioMime },
+      { type: "text" as const, text: "These are the project's video and audio sources. Reply: ready." },
+    ],
+    system_instruction: buildSystemInstruction(project),
+    generation_config: USE_MINIMAL_THINKING
+      ? { thinking_level: "minimal", max_output_tokens: 16 }
+      : { thinking_level: "low" },
+  });
 
-  active = {
+  const session: EditSession = {
     id,
+    journalPath,
     project,
     files: { video, audio },
-    cacheName,
-    history: [],
+    lastInteractionId: warm.id,
+    turnCount: 0,
     artifacts: {},
     createdAt: Date.now(),
   };
 
-  await persistSession(active);
-  return active;
+  // Finish any old turns against their own chain while the new project starts.
+  void replaceActiveSession(session);
+  return session;
 }
 
-export async function endSession(): Promise<{ closedSessionId: string | null }> {
-  if (!active) return { closedSessionId: null };
-  const closed = active.id;
-  if (active.cacheName) {
+async function replaceActiveSession(next: EditSession | null): Promise<void> {
+  const previous = active;
+  const pendingTurns = turnLock;
+  active = next;
+  turnLock = Promise.resolve();
+  if (!previous) return;
+  await pendingTurns;
+  if (previous.lastInteractionId) {
     try {
-      await client().caches.delete({ name: active.cacheName });
+      await client().interactions.delete(previous.lastInteractionId);
     } catch {
-      // Best-effort. Cache may have TTL-expired.
+      // Best-effort. Stored interactions also expire under Gemini's retention policy.
     }
   }
-  active = null;
-  turnLock = Promise.resolve();
-  return { closedSessionId: closed };
+}
+
+export function endSession(): Promise<{ closedSessionId: string | null }> {
+  return queueSessionChange(async () => {
+    const closedSessionId = active?.id ?? null;
+    await replaceActiveSession(null);
+    return { closedSessionId };
+  });
 }
 
 export function getActiveSession(): EditSession {
@@ -158,9 +170,9 @@ export function sessionStatus() {
   return {
     active: true as const,
     id: active.id,
+    journalPath: active.journalPath,
     project: active.project,
-    cachedContentEnabled: !!active.cacheName,
-    turnCount: Math.floor(active.history.length / 2),
+    turnCount: active.turnCount,
     artifacts: {
       hasMoments: !!active.artifacts.moments,
       momentCount: active.artifacts.moments?.length,
@@ -183,100 +195,94 @@ export type TurnUsage = {
 
 export type TurnResult = {
   text: string;
+  journalPath: string;
   thoughts: string[];
   usage: TurnUsage;
 };
 
 export type TurnConfig = {
   responseJsonSchema?: any;
-  includeThoughts?: boolean;
+  // Per-turn thinking depth; omit for the model default. Use "low" for simple
+  // judgments where deep reasoning is wasted output tokens.
+  thinkingLevel?: "minimal" | "low" | "medium" | "high";
 };
+
+async function completedInteraction(
+  journalPath: string, label: "warmup" | "turn",
+  request: Interactions.CreateModelInteractionParamsNonStreaming & { stream?: false },
+) {
+  const result = await journalInference(journalPath, "interactions.create", label, request,
+    (params) => client().interactions.create(params, { maxRetries: 0 }));
+  const operation = label === "warmup" ? "session warm-up" : "session turn";
+  if (result.status !== "completed") {
+    const diagnostic = result.errors?.[0]?.message?.slice(0, 200);
+    const status = String(result.status ?? "missing").slice(0, 64);
+    throw new Error(`Interactions API returned status ${status} on ${operation}${diagnostic ? ` (${diagnostic})` : ""}. Gemini journal: ${journalPath}`);
+  }
+  if (typeof result.id !== "string" || !result.id.trim()) {
+    throw new Error(`Interactions API returned no interaction id on ${operation}. Gemini journal: ${journalPath}`);
+  }
+  return result;
+}
 
 export async function sendTurn(message: string, config: TurnConfig = {}): Promise<TurnResult> {
   const session = getActiveSession();
 
   const next = turnLock.then(async () => {
-    const ai = client();
-    const userContent: Content = { role: "user", parts: [{ text: message }] };
-    const contents = [...session.history, userContent];
+    if (!session.lastInteractionId) {
+      throw new Error("Session has no interaction chain head; beginSession must complete before sendTurn.");
+    }
 
-    const request: any = {
+    // The media files were sent by the warm-up turn at session-begin; every
+    // turn here chains on the stored interaction and sends only the new
+    // message. system_instruction and generation_config are interaction-scoped
+    // and must be re-specified per turn.
+    const interaction = await completedInteraction(session.journalPath, "turn", {
       model: GEMINI_MODEL,
-      contents,
-      config: {
-        thinkingConfig: { includeThoughts: config.includeThoughts ?? true },
+      input: message,
+      system_instruction: buildSystemInstruction(session.project),
+      previous_interaction_id: session.lastInteractionId,
+      generation_config: {
+        thinking_summaries: "auto" as const,
+        ...(config.thinkingLevel ? { thinking_level: config.thinkingLevel } : {}),
       },
-    };
-    if (config.responseJsonSchema) {
-      request.config.responseMimeType = "application/json";
-      request.config.responseJsonSchema = config.responseJsonSchema;
-    }
-    if (session.cacheName) {
-      request.config.cachedContent = session.cacheName;
-    }
-
-    const response = await ai.models.generateContent(request);
+      ...(config.responseJsonSchema
+        ? {
+            response_format: {
+              type: "text" as const,
+              mime_type: "application/json" as const,
+              schema: config.responseJsonSchema,
+            },
+          }
+        : {}),
+    });
 
     const thoughts: string[] = [];
-    let answerText = "";
-    const parts = response.candidates?.[0]?.content?.parts ?? [];
-    for (const part of parts as any[]) {
-      if (!part.text) continue;
-      if (part.thought) thoughts.push(part.text);
-      else answerText += part.text;
+    for (const step of interaction.steps ?? []) {
+      if (step.type !== "thought") continue;
+      for (const block of step.summary ?? []) {
+        if (block.type === "text" && block.text) thoughts.push(block.text);
+      }
     }
+    const answerText = interaction.output_text ?? "";
 
-    session.history.push(userContent);
-    session.history.push({ role: "model", parts: [{ text: answerText }] });
+    session.lastInteractionId = interaction.id;
+    session.turnCount += 1;
 
-    const um = (response as any).usageMetadata || {};
+    const u = interaction.usage ?? {};
     const usage: TurnUsage = {
-      promptTokens: um.promptTokenCount ?? 0,
-      responseTokens: um.candidatesTokenCount ?? 0,
-      thoughtsTokens: um.thoughtsTokenCount ?? 0,
-      cachedTokens: um.cachedContentTokenCount ?? 0,
-      totalTokens: um.totalTokenCount ?? 0,
+      promptTokens: u.total_input_tokens ?? 0,
+      responseTokens: u.total_output_tokens ?? 0,
+      thoughtsTokens: u.total_thought_tokens ?? 0,
+      cachedTokens: u.total_cached_tokens ?? 0,
+      totalTokens: u.total_tokens ?? 0,
     };
 
-    await persistSession(session);
-    return { text: answerText, thoughts, usage };
+    return { text: answerText, thoughts, usage, journalPath: session.journalPath };
   });
 
   turnLock = next.catch(() => {}); // keep chain alive even on error
   return next;
-}
-
-// --- Artifact storage helpers (callable from reason.ts) ---
-
-export function storeMoments(moments: ActionMoment[]): void {
-  getActiveSession().artifacts.moments = moments;
-}
-
-export function storeSegment(segment: SegmentPick): void {
-  getActiveSession().artifacts.segment = segment;
-}
-
-// --- Persistence ---
-
-async function persistSession(session: EditSession): Promise<void> {
-  if (!existsSync(SESSION_DIR)) mkdirSync(SESSION_DIR, { recursive: true });
-  const path = resolve(SESSION_DIR, `${session.id}.json`);
-  await writeFile(
-    path,
-    JSON.stringify(
-      {
-        id: session.id,
-        project: session.project,
-        files: session.files,
-        cacheName: session.cacheName,
-        artifacts: session.artifacts,
-        historyLength: session.history.length,
-        createdAt: session.createdAt,
-      },
-      null,
-      2,
-    ),
-  );
 }
 
 function buildSystemInstruction(project: SessionProject): string {
@@ -287,9 +293,7 @@ PROJECT
 - Audio: ${project.audioPath}
 - User's creative intent: ${project.userIntent}
 
-Over the course of this edit you will be called multiple times — to analyze the video for striking moments, to pick the best audio segment, and to plan clip placement. Your prior answers are available as conversation history. Keep decisions coherent with the user's intent and with your own earlier choices.
+Over the course of this edit you will be called multiple times — to analyze the video for striking moments, to pick the best audio segment, and to plan clip placement. Your prior answers are available as conversation history. Keep decisions coherent with the user's intent and with your own earlier choices, and keep each answer scoped to the current question — don't restate earlier answers.
 
-When scoring visual moments, the user's intent is the PRIMARY scoring axis — not generic visual intensity. A wide-shot explosion may be visually striking but irrelevant if the user asked for hand-to-hand combat; score it low.
-
-Always return JSON matching the provided schema. Put reasoning into the schema's reasoning/description fields; do not prose outside of JSON.`;
+When scoring visual moments, the user's intent is the PRIMARY scoring axis — not generic visual intensity. A wide-shot explosion may be visually striking but irrelevant if the user asked for hand-to-hand combat; score it low.`;
 }

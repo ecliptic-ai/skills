@@ -1,6 +1,8 @@
 .DS_Store
+.env
+server/.env
 
-# npm
+# Development dependencies and tool caches
 server/node_modules/
 
 # local dev cache (created by the MCP server at runtime when CACHE_DIR is unset)
@@ -12,5 +14,6 @@ server/.mcp-use/
 # local Python venv (plugin mode puts venv in ${CLAUDE_PLUGIN_DATA}; local dev may create it here)
 server/python/venv/
 
-# note: server/dist/ IS committed so users installing via relative-path marketplace
-# get a runnable server without a build step.
+# Ship the runnable bundle. Source maps are optional local debugging output.
+server/dist/*.map
+server/dist/.tsbuildinfo
