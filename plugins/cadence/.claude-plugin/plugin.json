@@ -9,6 +9,7 @@
   "homepage": "https://github.com/ecliptic-ai/skills/tree/main/plugins/cadence",
   "repository": "https://github.com/ecliptic-ai/skills",
   "license": "MIT",
+  "icon": "./assets/icon.png",
   "keywords": ["video", "editing", "ffmpeg", "gemini", "librosa", "mcp", "beat-detection"],
   "userConfig": {
     "gemini_api_key": {

@@ -9,7 +9,7 @@ Two plugins from [Ecliptic-AI](https://github.com/ecliptic-ai) for making beat-s
 | Plugin | How your agent works with the edit |
 | :----- | :---------- |
 | [Cadence](./plugins/cadence/README.md) | Calls MCP tools to measure beats with librosa, load an edit plan, adjust clips on a timeline, and render. |
-| [Ecliptic](./plugins/ecliptic/skills/beat-sync-video-editing/SKILL.md) | Runs shell scripts to get a JSON cut list from Gemini, edits that file directly, and renders it with FFmpeg. |
+| [Ecliptic](./plugins/ecliptic/README.md) | Runs shell scripts to get a JSON cut list from Gemini, edits that file directly, and renders it with FFmpeg. |
 
 ## Install in Codex
 

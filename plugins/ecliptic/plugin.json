@@ -23,11 +23,14 @@
       "interface": {
         "displayName": "Ecliptic",
         "shortDescription": "Plan and render a music edit",
+        "longDescription": "Make a beat-synced edit from one video and one music track. Describe the shots and pacing you want, and Ecliptic sends the media and brief to Gemini using your API key. The planner saves Gemini’s response alongside an editable JSON cut list. You can change clip order, timing, or the selected music passage and render another MP4 locally with FFmpeg.",
         "developerName": "Ecliptic-AI",
         "category": "Creativity",
         "defaultPrompt": [
           "Plan a music edit from my video and song, then render it."
-        ]
+        ],
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
       },
       "requires_local_executor": true
     }

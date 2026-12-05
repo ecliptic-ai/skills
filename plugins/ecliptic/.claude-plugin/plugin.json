@@ -9,5 +9,6 @@
   "homepage": "https://github.com/ecliptic-ai/skills/tree/main/plugins/ecliptic",
   "repository": "https://github.com/ecliptic-ai/skills",
   "license": "MIT",
+  "icon": "./assets/icon.png",
   "keywords": ["video", "editing", "ffmpeg", "gemini", "beat-sync"]
 }
